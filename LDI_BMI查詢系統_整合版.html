@@ -1,0 +1,1510 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>LDI / BMI 料號查詢系統</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d2e;
+      --surface2: #252840;
+      --border: #2e3158;
+      --primary: #4f8ef7;
+      --primary-glow: rgba(79,142,247,0.18);
+      --bmi-color: #f7a14f;
+      --bmi-glow: rgba(247,161,79,0.18);
+      --text: #e8eaf6;
+      --text2: #8c92b8;
+      --success: #4fd1a0;
+      --radius: 14px;
+      --tab-h: 52px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Header ── */
+    header {
+      position: sticky; top: 0; z-index: 200;
+      background: rgba(15,17,23,0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px 0;
+    }
+    .header-top {
+      display: flex; align-items: center; gap: 12px;
+      margin-bottom: 12px;
+    }
+    .logo { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+    .logo span.ldi { color: var(--primary); }
+    .logo span.sep { color: var(--text2); margin: 0 2px; }
+    .logo span.bmi { color: var(--bmi-color); }
+    .logo-sub { font-size: 12px; color: var(--text2); margin-top: 2px; }
+
+    /* ── Tab Bar ── */
+    .tabs {
+      display: flex; gap: 4px;
+    }
+    .tab {
+      flex: 1;
+      height: var(--tab-h);
+      border: none; cursor: pointer;
+      background: transparent;
+      font-size: 15px; font-weight: 600;
+      color: var(--text2);
+      border-bottom: 3px solid transparent;
+      transition: color .2s, border-color .2s;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      position: relative;
+    }
+    .tab.active-ldi { color: var(--primary); border-color: var(--primary); }
+    .tab.active-bmi { color: var(--bmi-color); border-color: var(--bmi-color); }
+    .tab-badge {
+      font-size: 11px; font-weight: 700;
+      padding: 2px 7px; border-radius: 20px;
+      background: var(--surface2);
+    }
+    .tab.active-ldi .tab-badge { background: var(--primary-glow); color: var(--primary); }
+    .tab.active-bmi .tab-badge { background: var(--bmi-glow); color: var(--bmi-color); }
+
+    /* ── Search Bar ── */
+    .search-wrap {
+      padding: 12px 16px;
+      background: var(--bg);
+      position: sticky; top: 118px; z-index: 100;
+    }
+    .search-box {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0 14px;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .search-box:focus-within {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-glow);
+    }
+    #searchInput {
+      flex: 1;
+      background: transparent; border: none; outline: none;
+      font-size: 16px; color: var(--text);
+      padding: 12px 0;
+      caret-color: var(--primary);
+    }
+    #searchInput::placeholder { color: var(--text2); }
+    .search-icon { color: var(--text2); font-size: 18px; flex-shrink: 0; }
+    .clear-btn {
+      background: none; border: none; color: var(--text2);
+      font-size: 18px; cursor: pointer; padding: 0;
+      line-height: 1; display: none;
+    }
+    .clear-btn.visible { display: block; }
+    .stats-bar {
+      font-size: 12px; color: var(--text2);
+      padding: 4px 4px 0;
+    }
+
+    /* ── BMI Load Panel ── */
+    #bmiLoadPanel {
+      margin: 12px 16px;
+      background: var(--surface);
+      border: 1px solid var(--bmi-color);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: none;
+    }
+    #bmiLoadPanel.show { display: block; }
+    .load-title { font-weight: 700; color: var(--bmi-color); margin-bottom: 6px; font-size: 15px; }
+    .load-desc { font-size: 13px; color: var(--text2); margin-bottom: 12px; line-height: 1.5; }
+    .load-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      padding: 9px 16px; border-radius: 8px; border: none;
+      font-size: 14px; font-weight: 600; cursor: pointer;
+      transition: opacity .15s;
+    }
+    .btn:active { opacity: .75; }
+    .btn-primary { background: var(--bmi-color); color: #1a0d00; }
+    .btn-secondary { background: var(--surface2); color: var(--text2); border: 1px solid var(--border); }
+
+    /* file input hidden */
+    #fileInput { display: none; }
+
+    /* ── List ── */
+    .list { padding: 0 16px 80px; }
+
+    /* ── Card ── */
+    .item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 10px;
+      transition: transform .15s, box-shadow .15s;
+      position: relative;
+      overflow: hidden;
+    }
+    .item::before {
+      content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+      width: 3px;
+      background: var(--primary);
+      border-radius: 3px 0 0 3px;
+    }
+    .item.bmi-item::before { background: var(--bmi-color); }
+    .item:active { transform: scale(.99); }
+
+    .item-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .pn {
+      font-weight: 700; font-size: 17px;
+      color: var(--primary);
+      user-select: all; -webkit-user-select: all;
+      letter-spacing: 0.3px;
+    }
+    .bmi-item .pn { color: var(--bmi-color); }
+    .alias { font-size: 13px; color: var(--text2); text-align: right; flex-shrink: 0; }
+    .desc { font-size: 14px; margin: 8px 0 10px; line-height: 1.5; color: var(--text); }
+    .model-badge {
+      display: inline-block;
+      font-size: 12px; font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: var(--surface2);
+      color: var(--text2);
+      border: 1px solid var(--border);
+    }
+    .bmi-item .model-badge { color: var(--bmi-color); border-color: rgba(247,161,79,0.3); }
+    .src-tag {
+      position: absolute; top: 12px; right: 12px;
+      font-size: 10px; font-weight: 800; letter-spacing: .5px;
+      padding: 2px 6px; border-radius: 4px;
+      text-transform: uppercase;
+    }
+    .src-tag.ldi { background: var(--primary-glow); color: var(--primary); }
+    .src-tag.bmi { background: var(--bmi-glow); color: var(--bmi-color); }
+
+    /* ── Empty State ── */
+    .empty {
+      text-align: center; padding: 60px 20px;
+      color: var(--text2);
+    }
+    .empty-icon { font-size: 48px; margin-bottom: 12px; }
+    .empty-text { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+    .empty-sub { font-size: 13px; }
+
+    .bmi-extra {
+      display: flex; align-items: baseline; gap: 8px;
+      margin: 4px 0;
+      font-size: 13px;
+    }
+    .bmi-label {
+      color: var(--text2);
+      font-size: 11px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: .4px;
+      flex-shrink: 0; min-width: 80px;
+    }
+    .bmi-val { color: var(--text); }
+    .orbotech-pn { color: var(--bmi-color); font-weight: 600; }
+
+    /* ── FRU 分類篩選列 ── */
+    #fruFilter {
+      display: none;
+      padding: 8px 16px 4px;
+      background: var(--bg);
+      position: sticky; top: 162px; z-index: 99;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    #fruFilter.show { display: flex; gap: 8px; }
+    #fruFilter::-webkit-scrollbar { display: none; }
+    .fru-chip {
+      flex-shrink: 0;
+      padding: 6px 14px; border-radius: 20px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text2);
+      font-size: 13px; font-weight: 600;
+      cursor: pointer;
+      transition: all .15s;
+      white-space: nowrap;
+    }
+    .fru-chip:active { opacity: .75; }
+    .fru-chip.active {
+      background: var(--bmi-glow);
+      border-color: var(--bmi-color);
+      color: var(--bmi-color);
+    }
+    .fru-chip.all-chip.active {
+      background: var(--primary-glow);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    /* ── Highlight ── */
+    mark {
+      background: rgba(79,142,247,0.25);
+      color: inherit; border-radius: 3px;
+      padding: 0 1px;
+    }
+    .bmi-item mark { background: rgba(247,161,79,0.25); }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: var(--success); color: #003b29;
+      font-size: 14px; font-weight: 700;
+      padding: 10px 20px; border-radius: 24px;
+      opacity: 0; pointer-events: none;
+      transition: opacity .3s;
+      white-space: nowrap; z-index: 9999;
+    }
+    #toast.show { opacity: 1; }
+
+    /* ── Responsive ── */
+    @media (min-width: 640px) {
+      .list { max-width: 720px; margin: 0 auto; padding: 0 24px 80px; }
+      .search-wrap { padding: 12px 24px; max-width: 720px; margin: 0 auto; }
+      .header-top { max-width: 720px; margin: 0 auto; }
+      .tabs { max-width: 720px; margin: 0 auto; }
+      #bmiLoadPanel { max-width: 688px; margin: 12px auto; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <div>
+      <div class="logo">
+        <span class="ldi">LDI</span>
+        <span class="sep">/</span>
+        <span class="bmi">BMI</span>
+        料號查詢
+      </div>
+      <div class="logo-sub">整合查詢系統 · DLU900 FRU + LDI Parts</div>
+    </div>
+  </div>
+  <div class="tabs">
+    <button class="tab active-ldi" id="tabLDI" onclick="switchTab('ldi')">
+      🔵 LDI 料號
+      <span class="tab-badge" id="ldiCount">0</span>
+    </button>
+    <button class="tab" id="tabBMI" onclick="switchTab('bmi')">
+      🟠 BMI FRU
+      <span class="tab-badge" id="bmiCount">0</span>
+    </button>
+    <button class="tab" id="tabALL" onclick="switchTab('all')">
+      🔍 全部
+      <span class="tab-badge" id="allCount">0</span>
+    </button>
+  </div>
+</header>
+
+<div class="search-wrap">
+  <div class="search-box">
+    <span class="search-icon">🔍</span>
+    <input type="text" id="searchInput" placeholder="輸入料號 / 名稱 / 描述 / 機型..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    <button class="clear-btn" id="clearBtn" onclick="clearSearch()" title="清除">✕</button>
+  </div>
+  <div class="stats-bar" id="statsBar">載入中...</div>
+</div>
+
+<!-- FRU 分類篩選列（BMI tab 時顯示） -->
+<div id="fruFilter">
+  <button class="fru-chip all-chip active" onclick="setFruFilter('all')">📋 全部</button>
+  <button class="fru-chip" id="chip-FRU900L" onclick="setFruFilter('FRU900L')">🔵 FRU900L<br><span style="font-size:11px;font-weight:400">Robot &amp; Buffer</span></button>
+  <button class="fru-chip" id="chip-FRU900D" onclick="setFruFilter('FRU900D')">🟠 FRU900D<br><span style="font-size:11px;font-weight:400">DLU Handler</span></button>
+  <button class="fru-chip" id="chip-FRU900F" onclick="setFruFilter('FRU900F')">🟢 FRU900F<br><span style="font-size:11px;font-weight:400">Flipper</span></button>
+  <button class="fru-chip" id="chip-FRU900H" onclick="setFruFilter('FRU900H')">🟣 FRU900H<br><span style="font-size:11px;font-weight:400">Horizontal Handler</span></button>
+</div>
+
+<!-- BMI 載入面板 -->
+<div id="bmiLoadPanel">
+  <div class="load-title">⚠️ BMI FRU 資料尚未載入</div>
+  <div class="load-desc">
+    請先執行 <code>parse_bmi_fru.py</code> 產生 <code>bmi_parts.txt</code>，<br>
+    或直接點下方按鈕選擇 <code>bmi_parts.txt</code> 檔案載入。
+  </div>
+  <div class="load-actions">
+    <button class="btn btn-primary" onclick="document.getElementById('fileInput').click()">📂 選擇 bmi_parts.txt</button>
+    <button class="btn btn-secondary" onclick="dismissBmiPanel()">暫時略過</button>
+  </div>
+</div>
+<input type="file" id="fileInput" accept=".txt" onchange="loadBmiFile(event)">
+
+<div class="list" id="resultList"></div>
+
+<div id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  資料區 — LDI 料號（由 ldi_parts.txt 內嵌）
+// ═══════════════════════════════════════════════
+const LDI_RAW = `0440734\tCarbon Filter\tCarbon filter (Normal, type C, 6 cartridges, 一箱6片)\tParagon, Ultra
+0440769\tCarbon Filter\tCarbon filter (Normal, type C, 10 cartridges, 一箱10片)\tXpress, Nuvogo, Diamond
+0354778\tChiller Fiiter\tChiller filter\tAll
+0489776-F\tCooling liquld\tChiller cooling liquld 5 liter (LAUDA AQUA 90)\tParagon/Nuvogo/Infinitum
+0374670\tHepa Filter\tHepa filter\tParagon, Ultra
+0402220-F\tHepa Filter\tHepa filter\tXpress, Nuvogo, Diamond
+0365391\tFilter\tGas adsorption filter (正後方白色大片)\tParagon, Ultra
+0399980\tFilter\tGas adsorption filter (正後方白色大片)\tXpress, Nuvogo, Diamond
+0408101\tNGS Film\tNGS proof film (霧面, 10 sheets/box, model res. >= 18um)\tAll(except Ultra, Xpress 50, LDI 1100)
+0364194-F\tTube Y\tVacuum tube (Y axis tube w/o ring, 570mm)\tSingle Table
+40000642A-F\tTube Y\tVacuum tube (Y axis tube w/o ring, 600mm)\tDual Table
+0403506A-F\tTube Z\tVacuum tube (Z axis tube)\tDual Table
+0316601-F\tAOMM\tAOM (351-363nm, 125MHz/24 channels)\tParagon-all(except Ultra), Xpress-all(except Xpress 50M)
+0394945-F\tAOMM\tAOM (354.7nm, 190MHz/24 channels)\tUltra 60/80/100/200
+0440770-F\tAOMM\tAOM (354.7nm, 190MHz/48 channels)\tUltra 300, Xpress 50M
+0487274-F\tAOMM\tAOM (370-410nm, 175MHz/48 channels), old PN is 0452279-F\tNuvogo
+0389077A-F\tAOMM Housing\tModulator housing (AOMM外殼座, 非AOMM)\tParagon-all(except Ultra), Xpress-all(except Xpress 50M)
+0442176-F\tReversible Motor\tSPG, S9R60GBH-S12, Unloader Conveyor\tRobot Handler&Buffer
+0439315-F\tSuction Pad\tKIST, Ø15, color:blue/white\tBMI
+0439316-F\tSuction Pad\tKIST, Ø20, color:blue/white\tBMI
+0442072-F\tAir Cylinder\tSMC, CDQ2WB20-KRC0131-10D-A73, Separation Cylinder\tRobot Handler&Buffer
+0442082-F\tAir Cylinder\tSMC, CQ2WB20-KRC0132-10D, Separation Cylinder\tRobot Handler&Buffer
+0451223-F\tAir Cylinder\tSMC, CQ2KB20-10D, Separation Cylinder, R AND L\tRobot Handler&Buffer
+0451224-F\tAir Cylinder\tSMC, CDQ2KB20-10DZ-A, Separation Cylinder, Center\tRobot Handler&Buffer
+0451225-F\tAir Cylinder\tSMC, CJ2B10-30, Separation Cylinder\tRobot Handler&Buffer
+40074776\tLED Yellow Lamp\tLED yellow lamp\tBMI
+0439302-F\tYellow Lamp\tYellow lamp\tBMI
+0438804-F\tHepa Filter\tHepa filter\tBMI
+0438805-F\tFree Filter\tBMI free filter JWP441\tBMI
+0378877-F\tSolenoid\tGripper\tBMI
+0431825-F\tButton Green\tGo button (綠色圓型, 外按鈕)\tNuvogo (圓形按鈕使用)
+0431826-F\tButton Clear\tVacuum button (透明圓型, 外按鈕)\tNuvogo (圓形按鈕使用)
+0451616\tButton Stainless\tStainless go button (不鏽鋼圓形外按鈕)\tNuvogo, Xpress (圓形按鈕使用)
+0431824-F\tButton Actuator\tSwitch, push button access, actuator\tNuvogo (圓形按鈕使用)
+0431094-F\tButton Contact\tSwitch, push button access, contact element (with wire)\tNuvogo (圓形按鈕使用)
+0403076\tButton\tGo button (綠色圓型, 外按鈕)\tXpress (圓形按鈕使用)
+0403081\tButton Holder\tButton holder (內支撐架)\tXpress (圓形按鈕使用)
+0404512\tButton Socket\tButton socket, button contact (內母座)\tXpress (圓形按鈕使用)
+0316579\tButton\tGo button (綠色方型, 外按鈕)\tParagon (方形按鈕使用)
+0319182\tButton Socket G\tButton socket (Green, off-on, Power On/Go/vacuum/RAP square button use)\tParagon (方形按鈕使用)
+0316580\tPush Button\tPower on button and vacuum on/off (白色方型, 外按鈕)\tParagon (方形按鈕使用)
+0316588\tPush Button\tPower off button (黑色方型, 外按鈕)\tParagon (方形按鈕使用)
+0319178\tButton Socket R\tButton socket (Red, on-off, Power Off square button use)\tParagon (方形按鈕使用)
+0404057\t緊急開關按鈕\tEmergency button (緊急開關, 外按鈕)\tXpress
+0365939\t緊急開關按鈕\tEmergency button (緊急開關, 外按鈕)\tParagon
+0365941\t緊急開關母座\tEmergency button socket (緊急開關, 內母座)\tParagon
+0404054\tRAP Switch\tRAP switch Xpress+Nuvogo\tXpress, Nuvogo
+0445421\tRAP Key\tRAP key Xpress+Nuvogo\tXpress, Nuvogo
+0319304\tRAP Switch\tRAP switch Paragon\tParagon
+0445404\tRAP Key\tRAP key Paragon\tParagon
+0403691\tMain Switch\tMain power switch ,3+N,690VAC,32A (EATON)\tNuvogo??
+0396277A\tC37-363\tCCD Cable 37-363\tXpress
+0400389A\tC37-362\tCCD Cable 37-362\tXpress
+0452537A\tC39-564\tLight sensor cable\tNuvogo
+0455427\tEncoder Y\tY axis encoder\tDiamond
+0455664\tCamera TTH\tTTDCMOS220, Gig-E, set of two cameras (IDISK-7G-IR)\tRegUnit
+0455666-F\tCamera TTH\tTTDCMOS220, Gig-E, single camera (IDISK-7G-IR)\tRegUnit
+0478355\tCamera TTH-KO\tTTDCMOS220-KO, Gig-E, set of two cameras (IDISK-7G-KO)\tRegUnit
+0478356-F\tCamera TTH-KO\tTTDCMOS220-KO, Gig-E, single camera (IDISK-7G-KO)\tRegUnit
+0474963\tCamera TTH-3C\tTTDCMOS220-3C, Gig-E, set of two cameras (IDISK-7G-3C)\tRegUnit
+0474965-F\tCamera TTH-3C\tTTDCMOS220-3C, Gig-E, single camera (IDISK-7G-3C)\tRegUnit
+0419175-F\tCamera TTC\tTTDCCD120, Gig-E (IDISK-5G-IR)\tRegUnit with Z-Axis
+0451921\tCamera TTC AM\tTTDCCD120-AM, Gig-E, set of two cameras (IDISK-5G-AM)\tRegUnit
+0451922-F\tCamera TTC AM\tTTDCCD120-AM, Gig-E, single camera (IDISK-5G-AM)\tRegUnit
+0451923\tCamera TTC-KO\tTTDCCD120-KO, Gig-E, set of two cameras (IDISK-5G-KO)\tRegUnit
+0451924-F\tCamera TTC-KO\tTTDCCD120-KO, Gig-E, single camera (IDISK-5G-KO)\tRegUnit
+0419173-F\tCamera TTB\tTTDCMOS120, Gig-E (IDISK-4G-IR)\tRegUnit w/o Z-Axis
+0395897-F\tCamera 3G-IR\tCCD camera DX4-IR(SVS/DXM-IR), CameraLink (IDISK-3G-IR)\tCCD-3-IR, CCD-2, RegUnit-IDISK-3G
+0385034-F\tCamera DXM\tCCD camera DXM(DX4), set of two cameras (IDISK-3G)\tCCD-3-IR, CCD-2, RegUnit-IDISK-3G
+0364830A-F\tCamera DXP\tCCD camera DXP, 單顆, ??Maybe 2 (IDISK-2G)\tCCD-1
+0395294A-F\tCCD-3-IR\tCCD-3-IR complete, with camera (IDISK-3G-IR)\tNew Platform(Paragon 9000, Ultra)
+0411424A-F\tCCD-3(3-IR)\tCCD-3 and CCD3-IR complete without camera (整組)\tCCD-3, CCD-3-IR
+0363163C-F\tCCD-3\tCCD-3 complete (整組)\tNew Platform(Paragon)
+0363163B-F\tCCD-2\tCCD-2 complete (整組)\tOld Platform
+0363164B-F\tCCD-2 System\tCCD-2 camera system (整組+FrameGrabber 2.4)\tOld Platform
+0363163A-F\tCCD-1\tCCD-1 complete, IDISK-2G (整組)\tOld Platform(Paragon)
+0385083-F\tFG 2.4\tFrameGrabber IDISK 2.4 card\tCCD-2, CCD3, CCD3-IR, IDISK-3G RegUnit
+0364829A-F\tFG 2.2\tFrameGrabber IDISK 2.2 card\tCCD-1
+0363228A-F\tZ Motor\tX2 motor (CCD-3-IR only)\tCCD-3-IR
+0388721A-F\tX Right Moter\tZ1 motor (Right, CCD-3-IR only)\tCCD-3-IR
+0388722A-F\tX Left Moter\tZ2 motor (Left, CCD-3-IR only)\tCCD-3-IR
+0456214-F\tLevel Sensor\tLevel sensor (板厚量測器)\tUltra
+0362890A\tPinion Long\tPinion long, 073321-207-12 (培林齒輪組)\tCCD Bridge
+0362893A\tPinion Short\tPinion short, 073321-208-12 (培林齒輪組)\tCCD Bridge
+0429090A-F\tPinion Kit\tPinion replacement kit for CCD X drive\tCCD Bridge
+0447564-F\tChiller Diamond\tChiller P802-20132 (1600W cooling power)\tDiamond
+0458278-F\tChiller Fiiter\tChiller filter (25um, 10 units)\tDiamond
+0448124-F\tCooling liquld\tChiller cooling liquld 5 liter (NALCO CCL105)\tAll
+0462659-F\tO-Ring\tO-Ring for F20-Filterhousing\tAll
+0462388-F\tFilterhousing P802\tFilterhousing F20 for P802 chiller\tP802 chiller
+0477749-F\tBiocide 2ml\tMaterial, biocide, micro-organisms control, water, 2ml (Nalco 74838)\tDiamond
+40016875A-F\tChiller Infinitum\tChiller_Termotek_P70085-0.1-RA-DRA/CM20-01C02\tInfinitum
+0458582-F\tChiller 14.4w\tChiller P302-21023 (170W cooling power)\tNuvogo 14.4w laser only
+0475393-F\tChiller 28.8w\tChiller P302-21918 (350W cooling power)\tNuvogo 28.8w laser only
+0464493-F\tDrain Screw\tChiller drain screw\tNuvogo internal chiller
+0485384-F\tAdditional Filter\tNuvogo additional water filter, Infinitum water filter\tNuvogo/Infinitum
+0462389-F\tFilterhousing P302\tFilterhousing F20 for P302 chiller\tP302 chiller
+0366168\tL-Shape Male Plug\tL-shape male plug (hoses side). Fitting, Qck, L, 3/8, Male\tP302 chiller, P802 chiller
+0366192\tStraight Male Plug\tStraight male plug (hoses side). Fitting, Qck, Str, 3/8, Male\tP302 chiller, P802 chiller
+0451242\tStraight Female Socket\tStraight female socket (chiller side). Fitting, Qck, Str, 3/8, Female\tP302 chiller, P802 chiller
+0483426A-F\tService Kit\tService Kit : Nuvogo Cooling System (SN160023)\tNuvogo All
+0429252A\tCleaning liquld\tChiller cleaning liquid (CCL2567, 僅用於清潔)\tNuvogo
+0460497\tBiocide 2ml\tMaterial, biocide, micro-organisms control, water, 2ml\tNuvogo
+0450889\tBiocide 40ml\tMaterial, biocide, micro-organisms control, water, 40ml\tNuvogo
+0382551-F\tChiller\tChiller P302-16410 (200W cooling power)\tPaladin laser 4W,8W,10W
+0414514-F\tChiller 16W\tChiller P802-18012-1 (600W cooling power)\tPaladin laser 16W
+0354774-F\tChiller\tChiller for Paladin 355-4W\tPaladin laser 4W
+0451546\tCCC3\tCCC3 (Controller) for Chiller P302-16410\tP302-16410 chiller only
+0487049A-F\tRight Sensor\tRight clamp sensor, W18566, Clamp chain sensor right\tClamp - Diamond
+0494605-F\tFlow Restrictor\tFlow restrictor\tClamp
+0423583A-F\tE-Chain Y\tEnergy chain Y\tParagon, ??Ultra
+0366654A\tECOSTEP 100\tAXIS controller F,X,Z,Phi,BT (Focus, CCDX/Z, Phi, BT)\tAll
+0366655A\tECOHALL\tAXIS controller Polygon\tAll
+0389534-F\tECOSTEP 54\tAXIS controller CCDLZ/RZ, Focus, BA\tParagon-all, Ultra
+0363584A-F\tStage Control\tY stage controller (整組)\tAll
+0365817A\tK2 Relay\tK2 relay\tAll
+017875\tPolygon Relay\tPolygon brake relay\tAll
+0316571PF\tLamp\tSignal light lamp (三色燈燈泡)\tAll
+0381371A\tSignal Light\tSignal light HITACHI (For automation use)\tWith automation use
+0363355\tLED Red\tRed signal tower with blinking led light (LED BLINKING,24V,RED)\tAll
+040239\tLED Yellow\tYellow signal tower with permanent led light\tAll
+040240\tLED Green\tGreen signal tower with permanent led light\tAll
+0316597\tKey\tKey for cover\tAll
+0396128A-F\tSpindle roller\tSpindle roller assy (門上方滾輪, 單輪)\tAll
+0318967\tDoor Slider\tCover door rotor-T (門上下方滾輪, 3輪組)\tAll
+0319348\tDoor Track\tCover door track-T (門上下方軌道)\tAll
+0364502A\tDoor Cylinder\tDoor cylinder (開關門氣缸組, 2根)\tAll
+0365636\tDoor Switch\tDoor switch (接觸按壓式)\tAll
+0435439-F\tDoor Switch\tDoor switch on machine side (PILZ, PSEN cs3.1-p)\tAll
+0435339\tDoor Switch\tDoor switch on door side (PILZ, PSEN cs3.1)\tAll
+0399841A-F\tCover Door L\tCover door left assembly\tAll
+0399872A-F\tCover Door R\tCover door right assembly\tAll
+0364949-F\tCover Switch\tCover switch on machine side (PILZ, PSEN ma2.1p-30)\tAll
+0364952-F\tCover Switch\tCover switch on cover side (PILZ, PSEN 2.1-10)\tAll
+0316596\tCover Latch\tRotary latch for upper cover\tAll
+0379921\tGas Spring\tStandard, stainless steel (GS-28-200-DD-1860N)\tAll
+0395110A\tLevel Foot\tLevel foot, Nutech A095/016\tAll
+0451986D-F\tLED D8\tLED illumination unit\tDiamond 8
+0494957A-F\tLED D10\tLED illumination unit, High power\tDiamond 10
+40058471A-F\tLED D10W\tLED illumination unit, High power, D10W\tDiamond 10W
+40058481A-F\tLED D10M\tLED illumination unit, High power, D10M\tDiamond 10M
+40083635A-F\tLED D10T\tLED illumination unit, High power, D10T\tDiamond 10T
+0452391A-F\tCollection Unit\tCollection unit\tDiamond 8
+0494962A-F\tCollection Unit\tCollection unit, High power\tDiamond 10/10W/10M/10T
+0452890B-F\tDMD\tDMD assembly\tDiamond
+0430193\tDMD Flex Cable\tDMD flex cable\tDiamond
+0494955A\tIllumination Unit\tIllumination unit, High power\tDiamond 10/10W/10M/10T
+0452852A-F\tOptical Head D8\tOptical head (without LED and DMD)\tDiamond 8
+0494953A-F\tOptical Head D10\tOptical head (without LED and DMD), High power\tDiamond 10
+0420284A-F\tTIR PRISM\tTIR PRISM lens\tDiamond
+40054797A\tCOMEX\tCOMEX board (new, i5-8400H)\tDiamond
+0452390A-F\tCOMEX\tCOMEX board (old, i7-3615QE)\tDiamond
+0430977D-F\tXtream Board\tXtream board\tDiamond
+0443092A\tFans Front\tXtream structure front fans assy\tDiamond
+0443093A\tFans Back\tXtream structure back fans assy\tDiamond
+0451686A-F\tPowerUint 3-D\tPower Unit 3-D\tDiamond
+0447899A-F\tDPSU\tDiamond power supply unit (DPSU)\tDiamond
+0452221A\tDAC\tDAC board, led driver\tDiamond
+40030775A-F\tMaster Computer\tMaster computer 785 assy\tDiamond
+40046989A-F\tBoot Server\tBoot server (Kubuntu)\tDiamond
+0452224-F\tUSB Hub\t7 port USB 2.0 hub\tDiamond
+40011713A-F\tE-Box 7\tE-Box 7 complete\tInfinitum
+40035422A-F\tE-Box 5.5\tE-Box 5.5 complete\tNuvoger Fine
+0492439A-F\tE-Box 5.2\tE-Box 5.2 complete\tNuvoger Fine
+0492185A-F\tE-Box 5.1\tE-Box 5.1 complete\tNuvoger Fine
+0475597A-F\tE-Box\tE-Box complete\tNuvoger Fine
+0473204A\tE-Box PS\tE-Box power supply\tNuvoger Fine
+0452959A-F\tTRM 3.2\tTRM 3.2 board\tAll(Except Xpress 50, Ultra 300, Nuvogo)
+0452957C-F\tTRM 4.1\tTRM 4.1 board\tXpress 50, Ultra 300, Nuvogo
+0469140A-F\tE-Rack 4\tE-Rack 4 (Windows 7)\tXpress 50, Ultra 300, Nuvogo, Nuvogo XL
+0469138A-F\tE-Rack 3\tE-Rack 3 (Windows 7)\tParagon, Ultra, Xpress 9/12
+0469125A-F\tCPU MIC-3396\tCPU board MIC-3396 for E-RACK 3/4 (Windows 7)\tAll
+0445309B-F\tE-Rack 210\tE-RACK 210\tXpress 50, Ultra 300, Nuvogo
+0450571A-F\tE-Rack 208.1\tE-RACK 208.1 (CPU board inside)\tXpress
+0446588A-F\tCPU 208.1/210\tCPU board for E-RACK 208.1/210 (MIC-3392)\tXpress, Ultra 300, Nuvogo
+0435270A-F\tE-Rack 204\tE-RACK 204\tParagon, Ultra
+0437747A-F\tCPU 204\tCPU board for E-RACK 204 (MIC-3992)\tParagon, Ultra
+0422075C-F\tE-Rack 202\tE-RACK 202\tXpress
+0437158A-F\tCPU 202\tCPU board for E-RACK 202 (MIC-3390)\tXpress
+0417053C-F\tE-Rack 201\tE-RACK 201\tParagon, Ultra
+0417259B-F\tCPU 201\tCPU board for E-RACK 201 (MIC-3990 rev. B)\tParagon, Ultra
+0407198A-F\tE-Rack 200\tE-RACK 200 with CPU_OPERA board\tUltra
+0363699A-F\tE-Rack\tElectronic RACK (since 2004)\tParagon
+0374676-F\tCPU OPERA\tCPU board CD1-4-Opera\tParagon, Ultra
+0395143A-F\tE-Rack 200\tE-RACK 200 with CPU_JIVE board\tXpress
+0400586A-F\tCPU JIVE\tCPU board CD3-99-JIVE\tXpress
+0425645-F\tIDE HD\tDISK,HDD S/ALONE,60GB,PATA,2.5\tAll
+0425647-F\tSATA HD\tDISK,HDD S/ALONE,80,SATA,2.5\tAll
+0441619-F\tSATA HD\tDISK,HDD INT,320GB,SATA 3Gb/s,2.5\tAll
+0474408-F\tSSD HD\t256GB SSD HD, 2.5, SATA 6Gb\tAll
+0363583\tE-rack Fans\tE-RACK cooling fans assy (3顆風扇, 整組)\tAll
+0447190A-F\tSingle CAN\tSingle CAN bus channel board (TEWS CAN, TPMC816)\tParagon, Ultra
+0431207\tUSB CAN\tCAN contorller usb CAN module2\tParagon (E-RACK 201)
+0431221A-F\tDual CAN\tDual CAN bus channel board, TPMC816\tXpress, Ultra
+0454151A-F\tPixel RAM 4.2\tPixel RAM 4.2\tUltra 300, Nuvogo
+0394890B-F\tPixel RAM 3\tPixel RAM 3\tAll
+0362704A-F\tPixel RAM\tPixel RAM\tAll
+0416247A-F\tExposure 201\tExposure 201 board (200MHz)\tXpress, Ultra
+0387561A-F\tExposure 141\tExposure 141 board (140MHz/48 channels)\t48 channels model
+0381827A-F\tExposure\tExposure board (140MHz/24 channels)\t24 channels model
+0440734\tCarbon Filter\tCarbon filter (Normal, type C, 6 cartridges)\tParagon, Ultra
+0440769\tCarbon Filter\tCarbon filter (Normal, type C, 10 cartridges)\tXpress, Nuvogo, Diamond
+40034250A-F\tCarbon Filter\tCarbon filter (P-Filter Set Type C_Standard AMC Filter)\tInfinitum
+0387033\tCarbon Filter\tCarbon filter (Heavy duty, type C, 6 cartridges)\tParagon, Ultra
+0402130\tCarbon Filter\tCarbon filter (Heavy duty, type C, 10 cartridges)\tXpress, Nuvogo, Diamond
+0458501-F\tCarbon Filter\tCarbon filter (Heavy duty, type CBA, SO2,PGMEA,NH3>95%)\tAll
+0374670\tHepa Filter\tHepa filter\tParagon, Ultra
+0402220-F\tHepa Filter\tHepa filter\tXpress, Nuvogo, Diamond
+40034249A-F\tHepa Filter\tHepa filter (PF-H13-Filter_Particle Filer)\tInfinitum
+0381174\tHepa Fan\tHepa single fan for Paragon and Ultra\tParagon, Ultra
+0402221\tHepa Fan\tHepa single fan for Xpress and Nuvogo\tXpress, Nuvogo
+0402022A-F\tHepa Assy\tHepa fans assy for Xpress and Nuvogo (Assy with 2 fans)\tXpress, Nuvogo
+0415202-F\tParticle Filter\tFilter, air cartridge, 5um (MS4-LFP-C)\tAll pneumatic unit
+0464659-F\tCarbon Filter\tFilter, air cartridge, activated carbon\tAll pneumatic unit
+0408073A-F\tFlap Assy\tFlap assy (w/o cylinder)\tDual Table
+0489208A-F\tFlap Cylinder\tFlap cylinder (FESTO, DSNU-16-80-PPV-A)\tDual Table
+0401172PF\tFlap Switch\tFlap switch interlock sensor (PILZ)\tDual Table
+0421667-F\tFlap Seneor\tFlap limit sensor on flap cylinder\tDual Table
+40027075-F\t24 Monitor\t24 LCD monitor\tInfinitum
+0421464\t19 Monitor\t19 LCD monitor\tAll
+0421462\t17 Monitor\t17 LCD monitor\tAll
+0316574\tKeyboard(PS2)\tPS2 keyboard (80 key, small)\tAll
+0427424-F\tKeyboard(USB)\tUSB keyboard (80 key, small)\tAll
+0356294\tMouse\tMouse (USB)\tAll
+0440039B-F\tDongle Key\tLicense protector key(Dongle keys include Standard and Emergency)\tAll
+0316608\tFan\tFan (Left/right side hole, near HEPA, 230V/AC)\tParagon, Ultra
+0363583\tE-Rack Fan\tE-Rack cooling fans unit\tAll
+0469100A-F\tIPC Computer\tIPC computer complete\tNuvogo Fine
+0465904-F\tNew Shutter\tNew laser shutter (Motor ouside, SN150004)\tPaladin laser
+0403246-F\tOld Shutter\tOld laser shutter (Without motor ouside)\tPaladin laser
+0446875-F\tBattery\tBattery 12V rechargable, laser pump module battery\tPaladin laser
+0379782-F\t8W Laser System\tPaladin regular 355-8W laser system\tRegular 355-8W
+0394346-F\t8W Laser System\tPaladin advanced 355-8W laser system\tAdvanced 355-8W
+0411306-F\t10W Laser System\tPaladin advanced 355-10W laser system\tAdvanced 355-10W
+0411348-F\t16W Laser System\tPaladin advanced 355-16W laser system\tAdvanced 355-16W
+0451646A-F\tLaser Head\tLaser head type 0231(14.4W, 36+12)\tNuvogo 800(XL)/Fine 8(XL)
+0468683B-F\tLaser Head\tLaser head type 0741(28.8W, 48+16)\tNuvogo 780(XL)/1000(XL)/Fine 10(XL)
+0468684A-F\tLaser Head\tLaser head type 0241(14.4W, 24+16)\tNuvogo 500(XL)
+0467848A-F\tLaser Head\tLaser head type 0221(14.4W, 0+24)\tNuvogo 700(XL)
+0444917A-F\tLens 1\t073413-015-14\t9200-M-8W-175, 9200-I-8W, Xpress-all, SM20-M-175
+0440768A-F\tLens 1\t073313-018-14\t9200-M-16W, SM20-M, SM20-I
+0362465A-F\tLens 1\t073313-005-14\t8800-all
+0391169B-F\tLens 2\t073413-020-14\t9200-all, SM20-all
+0362476A-F\tLens 2\t073313-010-14\t8800-all
+0362478A-F\tM1\t073313-015-14 (Mirror 1)\tParagon-all, Ultra-all
+0444630A-F\tBA Lens\t073313-586-14 (Beam adaptation)\t8800-all, 9200-all, SM20-all, Ultra-all
+0388163B-F\tLens 4\t073513-007-14 (Tilt 1, beam width)\t9200-all, SM20-all, Ultra 80/100/200
+0415348A-F\tPolygon\tPolygon scanner type 2 B (SW220)\tParagon-all(except Ultra), Xpress 9
+0477968A-F\tPolygon\tPolygon scanner type 2 B/VD (SW220, SN180002)\tParagon-all(except Ultra), Xpress 9
+0412435A-F\tCyl. lens\t073012-004-11 (Cylindrical scan lens 24 inch)\tParagon-all(except Ultra), Xpress-all
+0447410A-F\tLens 1\t073513-012-14\tUltra 60, 80/100/200
+0458190A-F\tLens 1\t073513-063-14\tUltra 300
+0394945-F\tAOMM\tAOM (354.7nm, 190MHz/24 channels)\tUltra 60/80/100/200
+0415349A-F\tPolygon\tPolygon scanner type 2 B1 (SW220)\tUltra-all, Xpress 12/50M
+0453169A-F\tPolygon 2E\tPolygon scanner type 2E (SW175), SN160018\tNuvogo
+0459620A-F\tPolygon 2F\tPolygon scanner type 2F (SW190), SN160018\tNuvogo XL, Nuvogo Fine
+40013624A-F\tLight Sensor 6\tPCB/LIGHT SENSOR 6, COMPL\tInfinitum
+0465902A-F\tLight Sensor 5\tPCB/LIGHT SENSOR 5, COMPL\tNuvogo Fine
+0403493A-F\tLight Sensor 2\tLight sensor 2, upper LG sensor\tAll
+0391797A-F\tLG Controller\tLight controller, upper LG sensor controller\tAll
+0484426A-F\tMachine Control 5.3\tMACHINE CONTROL 5.3, COMPL\tNuvogo Fine
+0466287A-F\tMachine Control 5\tMACHINE CONTROL 5, COMPL\tNuvogo Fine
+0363412-F\tPNOZ\tPNOZ (m1p)\tAll
+0444647-F\tms1p\tPNOZ ms1p, safty relay\tAll
+0375940\tmi1p\tPNOZ mi1p, safty relay input module\tAll
+0375942\tmo1p\tPNOZ mo1p, safty relay output module\tAll
+0404473\tmo4p\tPNOZ mo4p, safty relay output module\tAll
+0362853A-F\tP-Rack\tPower Rack Rev.1\tParagon
+0374524A-F\tP-Rack\tPower Rack Rev.2\tParagon
+0416229A-F\tP-Rack 3\tPower Rack 3\tParagon
+0402815A-F\tP-Rack Ultra\tPower Rack Ultra\tUltra-all(except Ultra 300)
+0456184A-F\tP-Rack U300\tPower Rack Ultra 300\tUltra 300
+0316562-F\tPS1\tPS1 of Power Rack 3 (24V/4.1A, internal type)\tPower Rack
+0371720\tPS2, PS3\tPS2, PS3 of Power Rack 3 (24V/2.8A)\tPower Rack
+0316563-F\tPS4\tPS4 of Power Rack 3 (12V/8.3A)\tPower Rack
+40034124A-F\tPower Unit 7\tMain Power Unit 7 Complete\tInfinitum
+0467227A-F\tPower Unit 5\tPower Unit 5\tNuvogo Fine
+0450470A-F\tPowerUint 3.1\tPower Unit 3.1\tXpress, Nuvogo
+0450344-F\tPS1, PS2, PS3\tPS1, PS2 and PS3 (24V/5A, PULS/CS5.241)\tPower Unit 3.1/3-D/5
+40021884A-F\tPneu. Plate\tPneumatic board Xpress Nuvogo 2018 (New type valve)\tXpress, Nuvogo
+0416412B-F\tPneu. Plate\tPneumatic plate DP-HT 2010\tXpress, Nuvogo
+0416709B-F\tPneu. Plate\tPneumatic plate Paragon 2010\tParagon
+0392707A-F\tAir Booster\tAir booster DPA-40-10 for Paragon\tAll
+40043917A-F\tRegUnit 5\tRegistration unit 5\tInfinitum
+0472857A-F\tRegUnit 3\tRegistration unit 3, SN160002 (IDISK-7G-IR)\tNuvogo Fine, Diamond 10
+0462247A-F\tRegUnit 2 w/o Z\tRegistration unit w/o z-axis, w/o camera, 25 inchs\tXpress-all, Nuvogo, Nuvogo XL
+0416375A\tPinion Long\tPinion long, 073721-261-12 (培林齒輪組)\tRegUnit
+0416376A\tPinion Short\tPinion short, 073721-264-12 (培林齒輪組)\tRegUnit
+0429089A-F\tPinion Kit\tPinion replacement kit for RegUnit X drive\tRegUnit
+0400188B-F\tRF Driver Cage\tRF driver assy (24/48, 3W, 130MHz)\tParagon, Xpress
+0413964C-F\tRF Module\tRF module (3W, 125MHz)\tParagon, Xpress
+0401461A-F\tRF Driver Cage\tRF driver assy (24/48, 2W, 190MHz)\tUltra
+0395648D-F\tRF Module\tRF module (2W, 190MHz)\tUltra
+0448896A-F\tRF Driver Cage\tRF driver cage 96-175MHz\tXpress 50, Ultra 300
+0452399B-F\tRF Module\tRF module 2 channel 175MHz\tNuvogo
+0465813A-F\tData Server\tData server\tAll
+0409108B-F\tXP-RIP\tComputer XP-RIP\tAll
+40045743A-F\tSafety Box 7.1\tSafety box 7.1\tInfinitum
+0466286A-F\tSafety Box 5\tSafety box 5 complete\tNuvogo Fine
+0316591\tLight Barrier(R)\tLight barrier transmitter, right\tSingle Table
+0316589\tLight Barrier(L)\tLight barrier receiver, left\tSingle Table
+0316590\tLight Barrier(V)\tLight barrier vertical\tSingle Table
+0362712A\tThermo Sensor\tTemperature sensor\tAll
+0413973-F\tECOVARIO\tAxis controler, ECOVARIO\tDual Table
+0415204A-F\tZA/ZB Motor\tZA/ZB motor (2-phase)\tDual Table
+0467675A-F\tZ-Spindle\tZ-SPINDLE with pulley\tDual Table
+0483959A-F\tSIXAX Control B1701\tSIXAX control B1701 (3-phase), SN170010\tDual Table
+0365813A-F\tStage Encoder\tLinear stage encoder\tSingle/Dual Table
+0467673A-F\tY Rails\tKit Y-linear guiding rails\tDual Table
+0443263A-F\tControl Unit 3\tControl unit 3 assy\tXpress, Nuvogo
+0399387A-F\tControl Unit SPA\tControl unit SPA assy\tXpress, Nuvogo
+0362710A-F\tJunction\tJunction board\tAll
+0417733A-F\tJunction HT\tJunction HT board with wiring\tAll
+0363700A-F\tLinear Stage\tLinear guidance PLT1250 (Stage整組)\tSingle Table
+0366653A\tLimit Switch\tLimit switch (Front of stage)\tSingle Table
+0441949A-F\tSCJ Assy\tSCJ-450-8-HT 2 assy, without light guide (整組)\tNuvogo, Xpress
+0379866A-F\tFinger Left\tEdge alignment assy (Finger left, Flat)\tParagon, Ultra
+0459609A-F\tFinger Left\tFinger left\tNuvogo Fine
+0453387\tGoggles\tGoggles 355nm laser (透明護目鏡)\tTool
+0441958-F\tGoggles\tNuvogo goggles 315nm-532nm laser (Orange)\tTool
+0388644-F\tPower Meter\tFIELDMAXII-TO, laser power meter\tTool
+0388645-F\tPM10X\tPower sensor PM10X\tTool
+0408062A-F\tY Scale Jig\tY-CALIBRATION SCALE 26, PACKED\tTool
+0350756A-F\tUV Marker\tUV-marker-old (standard)\tAll
+0472710A-F\tUV Marker 2.1\tUV-marker-new (standard)\tAll
+0362808A\tUVM Cable\tUVM cable(C528, 8 connectors)\tAll
+0339555-F\tVacuum Pump\tVacuum pump (220VAC, 4M3/MIN, 0.2BAR)\tAll
+0353404A-F\tVacuum Pump\tVacuum pump (110VAC, 50/60Hz)\tAll
+0342493\tRelease Valve\tVacuum release valve (180MBAR)\tAll
+0316600\tVIS 調節閥\tVIS regulator valve (調節閥)\tAll
+0399197-F\tVIS 緩衝墊\tVIS air cushion (緩衝墊, front, bigger)\tDual Table
+0324379\tVIS 緩衝墊\tVIS air cushion (緩衝墊)\tSingle Table
+0387022\tVOC Kit\tVOC sampling (Standard for new installation)\tAll
+0387023\tNH3 Kit\tNH3 sampling (Ammonia, 氨, 鹼姓)\tAll
+0387024\tSO2 Kit\tSO2 sampling (Sulfur dioxide)\tAll
+0362711A-F\tX Sensor\tX Sensor board\tAll
+0441457A\tX Sensor 3\tX Sensor 3 board\tAll
+0450454A-F\tX Sensor 4.1\tX Sensor 4.1 board with cover\tXpress 50, Ultra300
+0464215A-F\tX Sensor 4.2\tX Sensor 4.2 board with cover\tNuvogo
+0432128A-F\tX Ruler\tX Ruler (2mil/2mil)\tParagon
+0432129A-F\tX Ruler\tX Ruler (60um/60um)\tUltra 60
+0432130A-F\tX Ruler\tX Ruler (30um/30um)\tUltra 100/200
+0432131A-F\tX Ruler\tX Ruler (2mil/2mil)\tXpress
+0441040A-F\tX Ruler\tX Ruler\tNuvogo
+0396596\tGrease\tGrease AFB-LF (Single table use)\tSingle Table
+0415718\tGrease\tGrease AFF (High speed, dual table use)\tDual Table/Infinitum
+0384839-F\tGrease\tGrease GL621 (For registration unit and cover door lubricate)\tAll
+0495536A-F\tProtrusions HV1\tProtrusions HV1\tNuvogo
+0495537A-F\tProtrusions HV2\tProtrusions HV2\tNuvogo Fine, XL
+0461947A-F\tBA Assembly\tNuvogo Fine BA assembly replacement (FCO 25350)\tNuvogo Fine
+0485415A-F\tFilter Chiller\tAdditional water filter return flow (FCO 25262)\tNuvogo All
+0470297A-F\tBeam Tracking\tUpgrade Kit - Beam Tracking (FCO 24414)\tNuvogo
+0455632A-F\tActive Suction\tUpgrade Kit - ACTIVE SUCTION (FCO 23446)\tAll
+0456054A-F\tUVM Add-On\tUpgrade Kit - UV Marker Add-on (FCO 23416)\tAll
+0454309A-F\tX Ruler\tX Ruler (X-scale, glued Active)\tNuvogo Fine 10/Infinitum`;
+
+// ═══════════════════════════════════════════════
+//  狀態
+// ═══════════════════════════════════════════════
+let ldiData = [];   // [{pn, alias, desc, model, src:'ldi'}]
+let bmiData = [];   // [{pn, alias, desc, model, src:'bmi'}]
+let currentTab = 'ldi';  // 'ldi' | 'bmi' | 'all'
+let bmiLoaded = false;
+let bmiDismissed = false;
+let fruFilter = 'all';  // 'all' | 'FRU900L' | 'FRU900D' | 'FRU900F' | 'FRU900H'
+
+// ── 解析 ldi_parts.txt 格式文字 ──
+function parseTxt(raw, src) {
+  const lines = raw.split('\n');
+  const result = [];
+  const seen = new Set();
+  for (const line of lines) {
+    const t = line.trim();
+    if (!t || t.startsWith('#') || t.startsWith('[') || t.includes('parts_version')) continue;
+    const cols = t.split('\t').map(c => c.trim());
+    if (cols.length < 2) continue;
+    const pn = cols[0] || '';
+    // LDI 格式 4 欄: pn | alias | desc | model
+    // BMI 格式 6 欄: NO | Part_Name | Manufacturer | Catalog_number | Orbotech_PN | model
+    const isBmi    = src === 'bmi';
+    const alias    = isBmi ? ''              : (cols[1] || '');
+    const desc     = isBmi ? (cols[1] || '') : (cols[2] || '');
+    const catalog  = isBmi ? (cols[2] || '') : '';
+    const orbotech = isBmi ? (cols[3] || '') : '';
+    const mfr      = isBmi ? (cols[4] || '') : '';
+    const model    = isBmi ? (cols[5] || 'DLU900') : (cols[3] || '');
+    if (!pn) continue;
+    const key = src + '|' + pn.toUpperCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push({ pn, alias, desc, catalog, orbotech, mfr, model, src,
+      _low: (pn+' '+alias+' '+desc+' '+catalog+' '+orbotech+' '+mfr+' '+model).toLowerCase() });
+  }
+  return result;
+}
+
+// ── 初始化 LDI 資料 ──
+function initLDI() {
+  ldiData = parseTxt(LDI_RAW, 'ldi');
+  document.getElementById('ldiCount').textContent = ldiData.length;
+  updateAllCount();
+}
+
+function updateAllCount() {
+  document.getElementById('allCount').textContent = ldiData.length + bmiData.length;
+}
+
+// ── Tab 切換 ──
+function switchTab(tab) {
+  currentTab = tab;
+  document.getElementById('tabLDI').className = 'tab' + (tab === 'ldi' ? ' active-ldi' : '');
+  document.getElementById('tabBMI').className = 'tab' + (tab === 'bmi' ? ' active-bmi' : '');
+  document.getElementById('tabALL').className = 'tab' + (tab === 'all' ? ' active-ldi' : '');
+
+  // FRU 分類篩選列：只在 BMI tab 顯示
+  const fruBar = document.getElementById('fruFilter');
+  if (tab === 'bmi') {
+    fruBar.classList.add('show');
+  } else {
+    fruBar.classList.remove('show');
+    fruFilter = 'all';
+    updateFruChips();
+  }
+
+  // 如果切到 BMI 或 ALL 且未載入且未略過，顯示載入面板
+  const panel = document.getElementById('bmiLoadPanel');
+  if ((tab === 'bmi' || tab === 'all') && !bmiLoaded && !bmiDismissed) {
+    panel.classList.add('show');
+  } else {
+    panel.classList.remove('show');
+  }
+
+  render();
+}
+
+// ── FRU 分類篩選 ──
+function setFruFilter(cat) {
+  fruFilter = cat;
+  updateFruChips();
+  render();
+}
+
+function updateFruChips() {
+  document.querySelectorAll('.fru-chip').forEach(el => el.classList.remove('active'));
+  const target = fruFilter === 'all' ? document.querySelector('.all-chip') : document.getElementById('chip-' + fruFilter);
+  if (target) target.classList.add('active');
+}
+
+// ── 取得目前資料集 ──
+function getData() {
+  let base;
+  if (currentTab === 'ldi') return ldiData;
+  if (currentTab === 'bmi') base = bmiData;
+  else base = [...ldiData, ...bmiData];
+
+  // BMI tab 套用 FRU 分類篩選
+  if (currentTab === 'bmi' && fruFilter !== 'all') {
+    return base.filter(r => r.pn.toUpperCase().startsWith(fruFilter));
+  }
+  return base;
+}
+
+// ── 高亮關鍵字 ──
+function highlight(text, keywords) {
+  if (!keywords.length) return escHtml(text);
+  let s = escHtml(text);
+  for (const kw of keywords) {
+    const re = new RegExp(escRegex(escHtml(kw)), 'gi');
+    s = s.replace(re, m => '<mark>' + m + '</mark>');
+  }
+  return s;
+}
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function escRegex(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+}
+
+// ── 渲染 ──
+function render() {
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  const keywords = q ? q.split(/\s+/).filter(Boolean) : [];
+  const data = getData();
+
+  let visible = [];
+  if (keywords.length === 0) {
+    visible = data;
+  } else {
+    visible = data.filter(r => keywords.every(k => r._low.includes(k)));
+  }
+
+  const list = document.getElementById('resultList');
+  const stats = document.getElementById('statsBar');
+
+  if (visible.length === 0) {
+    list.innerHTML = `<div class="empty">
+      <div class="empty-icon">🔍</div>
+      <div class="empty-text">找不到符合的料號</div>
+      <div class="empty-sub">請嘗試其他關鍵字</div>
+    </div>`;
+    stats.textContent = '找到 0 筆';
+    return;
+  }
+
+  stats.textContent = keywords.length
+    ? `找到 ${visible.length} 筆（共 ${data.length} 筆）`
+    : `共 ${visible.length} 筆資料`;
+
+  // 只渲染前 300 筆以保持效能
+  const show = visible.slice(0, 300);
+  const isBmiClass = r => r.src === 'bmi' ? ' bmi-item' : '';
+  const srcTag = r => currentTab === 'all'
+    ? `<span class="src-tag ${r.src}">${r.src.toUpperCase()}</span>` : '';
+
+  list.innerHTML = show.map(r => `
+    <div class="item${isBmiClass(r)}">
+      ${srcTag(r)}
+      <div class="item-header">
+        <div class="pn">${highlight(r.pn, keywords)}</div>
+        <div class="alias">${highlight(r.alias, keywords)}</div>
+      </div>
+      <div class="desc">${highlight(r.desc, keywords)}</div>
+      ${r.catalog ? `<div class="bmi-extra"><span class="bmi-label">Catalog</span><span class="bmi-val">${highlight(r.catalog, keywords)}</span></div>` : ''}
+      ${r.orbotech ? `<div class="bmi-extra"><span class="bmi-label">Orbotech P/N</span><span class="bmi-val orbotech-pn">${highlight(r.orbotech, keywords)}</span></div>` : ''}
+      ${r.mfr ? `<div class="bmi-extra"><span class="bmi-label">製造商</span><span class="bmi-val">${highlight(r.mfr, keywords)}</span></div>` : ''}
+      <span class="model-badge">${highlight(r.model, keywords)}</span>
+    </div>`).join('');
+
+  if (visible.length > 300) {
+    list.innerHTML += `<div class="empty" style="padding:20px">
+      <div class="empty-sub">⚠️ 僅顯示前 300 筆，請輸入更多關鍵字縮小範圍</div>
+    </div>`;
+  }
+}
+
+// ── 搜尋 ──
+document.getElementById('searchInput').addEventListener('input', function() {
+  const hasVal = this.value.length > 0;
+  document.getElementById('clearBtn').classList.toggle('visible', hasVal);
+  render();
+});
+
+function clearSearch() {
+  document.getElementById('searchInput').value = '';
+  document.getElementById('clearBtn').classList.remove('visible');
+  render();
+}
+
+// ── 載入 BMI 檔案 ──
+function loadBmiFile(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      bmiData = parseTxt(ev.target.result, 'bmi');
+      bmiLoaded = true;
+      document.getElementById('bmiCount').textContent = bmiData.length;
+      updateAllCount();
+      document.getElementById('bmiLoadPanel').classList.remove('show');
+      showToast(`✅ 已載入 ${bmiData.length} 筆 BMI 料號`);
+      render();
+    } catch(err) {
+      showToast('❌ 載入失敗：' + err.message);
+    }
+  };
+  reader.readAsText(file, 'UTF-8');
+  e.target.value = '';
+}
+
+function dismissBmiPanel() {
+  bmiDismissed = true;
+  document.getElementById('bmiLoadPanel').classList.remove('show');
+}
+
+// ── Toast ──
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+
+// ═════════ BMI 內嵌資料 ═════════
+const BMI_RAW = String.raw`####################################################################################################
+#   bmi_parts.txt - 由 parse_bmi_fru.py 從 2018_BMI_DLU900_Series_FRU_List.xls 自動生成
+#   格式: NO(FRU) <TAB> Part_Name <TAB> Manufacturer <TAB> Catalog_number <TAB> Orbotech_PN <TAB> match_model
+####################################################################################################
+#
+parts_version = 20260525
+#
+[BMI DLU900 FRU List]
+#NO(FRU)	Part_Name	Manufacturer	Catalog_number	Orbotech_PN	match_model
+#===================================================================================================
+FRU900L-1	REVERSIBLE MOTOR	S9R60GBH-S12	0442176-F	SPG	DLU900
+FRU900L-1_1	REVERSIBLE MOTOR	S9I40GTH	No	SPG	DLU900
+FRU900L-2	GEARHEAD	S9KC9BH	0442172-F	SPG	DLU900
+FRU900L-2_1	GEARHEAD	S9KB9BH	0442170-F	SPG	DLU900
+FRU900L-3	REVERSIBLE MOTOR	S7R15GB-ES12	0442161-F	SPG	DLU900
+FRU900L-4	GEARHEAD	S7KA15B	0442159-F	SPG	DLU900
+FRU900L-5	AC MOTOR	SRB02	0439335-F	SPG	DLU900
+FRU900L-6	SERVO MOTOR	HC-KFS043B	0421840-F	MITSUBISHI	DLU900
+FRU900L-6-1	SERVO MOTOR	HF-KP43B	0458068-F	MITSUBISHI	DLU900
+FRU900L-6-2	SERVO MOTOR	HG-KN43B	0458068-F	MITSUBISHI	DLU900
+FRU900L-7	SERVO MOTOR	HC-KFS073B	0421833-F	MITSUBISHI	DLU900
+FRU900L-7-1	SERVO MOTOR	HF-KP73B	0458069-F	MITSUBISHI	DLU900
+FRU900L-7-2	SERVO MOTOR	HF-KN73BJ	0458069-F	MITSUBISHI	DLU900
+FRU900L-8	SERVO DRIVE	MR-J2S-40A	0430317-F	MITSUBISHI	DLU900
+FRU900L-8-1	SERVO DRIVE	MR-J3-40A	0458076-F	MITSUBISHI	DLU900
+FRU900L-8-2	SERVO DRIVE	MR-JE-40B	0458076-F	MITSUBISHI	DLU900
+FRU900L-9	SERVO DRIVE	MR-J2S-70A	0430330-F	MITSUBISHI	DLU900
+FRU900L-9-1	SERVO DRIVE	MR-J3-70A	0458077-F	MITSUBISHI	DLU900
+FRU900L-9-2	SERVO DRIVE	MR-JE-70B	0458077-F	MITSUBISHI	DLU900
+FRU900L-10	REDUCER	PLFE090-40-2DAN-HC-KFS073B	0442150-F	NEUGART	DLU900
+FRU900L-10-1	REDUCER	ID90-L3-60-P2-OP2	0442150-F	SPN	DLU900
+FRU900L-10-2	REDUCER	ID90-L3-70-P2-OP2	0442150-F	SPN	DLU900
+FRU900L-10-3	REDUCER	PD090-050 HG-KN73	0442150-F	APEX	DLU900
+FRU900L-11	AIR CYLINDER	CDQ2B40-20DM-A73	0442069-F	SMC	DLU900
+FRU900L-12	AIR CYLINDER	CDM2D25-40/I-032B	0442055-F	SMC	DLU900
+FRU900L-13	AIR CYLINDER	CDQ2WB20-KRC0131-10D-A73	0442072-F	SMC	DLU900
+FRU900L-13_1	AIR CYLINDER	CDQ2KB20-10DZ-A	0451224-F	SMC	DLU900
+FRU900L-14	AIR CYLINDER	CDQ2A20-40DM-A73	0442061-F	SMC	DLU900
+FRU900L-15	AIR CYLINDER	CQ2WB20-KRC0132-10D	0442082-F	SMC	DLU900
+FRU900L-15_1	AIR CYLINDER	CQ2KB20-10D	0451223-F	SMC	DLU900
+FRU900L-16	AIR CYLINDER	CJ2B10-30	0451225-F	SMC	DLU900
+FRU900L-17	AIR CYLINDER	CDQ2A80-250DC	0442066-F	SMC	DLU900
+FRU900L-18	EJECTOR	ZL112	0378817-F	SMC	DLU900
+FRU900L-19	EJECTOR	PSA-V-01	0450935-F	AUTONICS	DLU900
+FRU900L-20	SOLENOIDE VALVE	SY5120-5G-01	0378877-F	SMC	DLU900
+FRU900L-20-1	SOLENOIDE VALVE	SY5120-5LZ-01	0378877-F	SMC	DLU900
+FRU900L-21	SOLENOIDE VALVE	SY5220-5G-01	0442195-F	SMC	DLU900
+FRU900L-21-1	SOLENOIDE VALVE	SY5220-5LZ-01	0442195-F	SMC	DLU900
+FRU900L-22	MANIFOLD	SS5Y5-20-4	0378895-F	SSEC	DLU900
+FRU900L-23	MANIFOLD	SS5Y5-20-5	0378896-F	SSEC	DLU900
+FRU900L-24	REGULATOR	AW3000-03BDG	0378899-F	SMC	DLU900
+FRU900L-25	SHAFT SUPPORT	SF16	0442181-F	KASCO	DLU900
+FRU900L-26	SHAFT SUPPORT	SF20	0442182-F	KASCO	DLU900
+FRU900L-27	SHAFT SUPPORT	SF25	0442183-F	KASCO	DLU900
+FRU900L-28	FLOATING JOINT	TJF20	0442199-F	TPC	DLU900
+FRU900L-29	FLOATING JOINT	TJF40	0378911-F	TPC	DLU900
+FRU900L-30	FLOATING JOINT	FJMA16	0442091-F	MISUMI	DLU900
+FRU900L-31	LM GUIDE(assembly)	MSA15E2SS-570L	0442137-F	PMI	DLU900
+FRU900L-32	BALL SCREW	GE1520AS-0570	0450933-F	KURODA	DLU900
+FRU900L-32_1	BALL SCREW	HIR1520AS-0570	0450933-F	ISSOKU	DLU900
+FRU900L-33	TIMMING BELT	L075 1800L(OPEN)	0421834-F	MITSUBOSHI	DLU900
+FRU900L-34	TIMMING BELT	124L075	0421839-F	MITSUBOSHI	DLU900
+FRU900L-35	TIMMING BELT(RR,RF Type)	S5M2255-W12.5	0442158-F	MITSUBOSHI	DLU900
+FRU900L-35-1	TIMMING BELT(RS Type)	S5M2145-W12.5	0460085-F	MITSUBOSHI	DLU900
+FRU900L-36	LINEAR BUSH	LMK25LUU	0442113-F	THK	DLU900
+FRU900L-37	LINEAR BUSH	LMK20UU	0442112-F	THK	DLU900
+FRU900L-38	LINEAR BUSH	LMK16LUU	0442111-F	THK	DLU900
+FRU900L-39	LINEAR BUSH	LMK30LUU	0442114-F	THK	DLU900
+FRU900L-40	BEARING	UFL02	0439312-F	EUNSUNG	DLU900
+FRU900L-41	BEARING	#6900ZZ	No	NKS	DLU900
+FRU900L-42	BEARING	#6011ZZ	0441985-F	NKS	DLU900
+FRU900L-43	BEARING	#698ZZ	No	NKS	DLU900
+FRU900L-44	BEARING	#6001ZZ	0378921-F	NKS	DLU900
+FRU900L-45	BEARING	#6202ZZ	0378919-F	NKS	DLU900
+FRU900L-46	BEARING NUT	AN01	0442026-F	NKS	DLU900
+FRU900L-47	SUCTION PAD	Ø15	0439315-F	KIST	DLU900
+FRU900L-47_1	SUCTION PAD	Ø15	0439315-F	KIST	DLU900
+FRU900L-48	SUCTION PAD	Ø20	0439316-F	KIST	DLU900
+FRU900L-48_1	SUCTION PAD	Ø20	0439316-F	KIST	DLU900
+FRU900L-52	CASTER	TP4030R-01-HDP	0442200-F	TRIOPINES	DLU900
+FRU900L-53	AIR HOSE	BASE LINE 2t-2M	0442032-F	NORRES	DLU900
+FRU900L-54	HINGE	HPB6070	0442098-F	BRAMA	DLU900
+FRU900L-55	HOLE C-RING	Ø90	0442147-F	BMI	DLU900
+FRU900L-56	BANDO	Ø60	0442146-F	BMI	DLU900
+FRU900L-57	ROLLER	1.7UC.JBO.LAD Φ40 STS Tube EL=665	0441987-F	INTERROLL	DLU900
+FRU900L-59	TOUCH SCREEN	AST3301-B1-D24	0430329-F	PROFACE	DLU900
+FRU900L-59_1	TOUCH SCREEN	PFXGP4301TAD	0466964-F	PROFACE	DLU900
+FRU900L-59_2	TOUCH SCREEN	PFXGM4301TAD	0466964-F	PROFACE	DLU900
+FRU900L-60	PLC-CPU	A1SJHCPU	0430331-F	MITSUBISHI	DLU900
+FRU900L-60-1	PLC-CPU	Q00UJCPU	No	MITSUBISHI	DLU900
+FRU900L-60-2	PLC-CPU	Q01UCPU	No	MITSUBISHI	DLU900
+FRU900L-61	INPUT 64	A1SX42	0430319-F	MITSUBISHI	DLU900
+FRU900L-61-1	INPUT 64	QX42	0430319-F	MITSUBISHI	DLU900
+FRU900L-62	OUTPUT 64	A1SY42P	0450924-F	MITSUBISHI	DLU900
+FRU900L-62-1	OUTPUT 64	QY42P	0450924-F	MITSUBISHI	DLU900
+FRU900L-63	POSITION MODULE	A1SD75P2-S3	0439329-F	MITSUBISHI	DLU900
+FRU900L-63-1	POSITION MODULE	QD77MS2	0439329-F	MITSUBISHI	DLU900
+FRU900L-64	CC-LINK	A1SJ61BT11	0436355-F	MITSUBISHI	DLU900
+FRU900L-64-1	CC-LINK	QJ61BT11N	0436355-F	MITSUBISHI	DLU900
+FRU900L-65	AD75P1S3-MRJ2S CABLE	AD75-C20J2S	0442025-F	SAMWON	DLU900
+FRU900L-65-1	AD75P1S3-MRJ3S CABLE	AD75-C20J3S	0442025-F	SAMWON	DLU900
+FRU900L-66	ENCORDER CABLE	MR-JCCBL7M-H	0442125-F	SAMWON	DLU900
+FRU900L-66_1	ENCORDER CABLE	MR-J3ENCBL7M--A2-H	0458073-F	SAMWON	DLU900
+FRU900L-67	ENCORDER CABLE	MR-JCCBL7M-L	0442126-F	SAMWON	DLU900
+FRU900L-67_1	ENCORDER CABLE	MR-J3ENCBL7M--A2-L	0458074-F	SAMWON	DLU900
+FRU900L-68	POWER CABLE	MR-PWCNK2-7HB-125	0442132-F	SAMWON	DLU900
+FRU900L-68_1	POWER CABLE	MR-PWS1CBL7M-A2-H	0458083-F	SAMWON	DLU900
+FRU900L-69	POWER CABLE	MR-PWCNK2-7LB-125	0442133-F	SAMWON	DLU900
+FRU900L-69_1	POWER CABLE	MR-PWS1CBL7M-A2-L	0458084-F	SAMWON	DLU900
+FRU900L-70	40P I/O CABLE 0.5m	C40HF-05PB-1	0442047-F	SAMWON	DLU900
+FRU900L-71	40P I/O CABLE 1m	C40HF-10PB-1	0442048-F	SAMWON	DLU900
+FRU900L-72	20P CABLE	MR-J2TBL1M	0442120-F	SAMWON	DLU900
+FRU900L-73	IO BOARD(40P)	TG-1H40S	0442197-F	SAMWON	DLU900
+FRU900L-73-1	IO BOARD(40P)	XTB-40H	0442197-F	SAMWON	DLU900
+FRU900L-74	IO BOARD(20P)	TG-1H20S	0442197-F	SAMWON	DLU900
+FRU900L-74-1	IO BOARD(20P)	XTB-20H	0442197-F	SAMWON	DLU900
+FRU900L-75	IO BOARD(20P)	TG-COM20(20POINT)	0442198-F	SAMWON	DLU900
+FRU900L-75-1	IO BOARD(20P)	TG-COM20PB	0442198-F	SAMWON	DLU900
+FRU900L-76	ELB	EBS-33B/15A 220VAC	0442087-F	LS	DLU900
+FRU900L-76-1	ELB	EBS-33C/15A 220VAC	0442087-F	LS	DLU900
+FRU900L-77	CIRCUIT PROTECTOR	BKM 2P/6A	0442034-F	LS	DLU900
+FRU900L-77-1	CIRCUIT PROTECTOR	LCP32FM-5A	40021854-F	LS	DLU900
+FRU900L-78	CIRCUIT PROTECTOR	BKM 2P/10A	0442035-F	LS	DLU900
+FRU900L-78-1	CIRCUIT PROTECTOR	LCP32FM-10A	40021856-F	LS	DLU900
+FRU900L-79	CIRCUIT PROTECTOR	BKM 3P/10A	0442035-F	LS	DLU900
+FRU900L-79-1	CIRCUIT PROTECTOR	LCP33FM-10A	40021857-F	LS	DLU900
+FRU900L-80	POWER SUPPLY	MSF150-24	0430320-F	SUNTRONIX	DLU900
+FRU900L-80_1	POWER SUPPLY	S8JX-G15024CD	0442163-F	OMRON	DLU900
+FRU900L-81	NOISE FILTER	WYF-S06TD	0430338-F	WOONYOUNG	DLU900
+FRU900L-82	NOISE FILTER	WYF-T10T1-A	0430337-F	WOONYOUNG	DLU900
+FRU900L-83	MAGNETIC CONTACTOR	GMC 12	0430337-F	LS	DLU900
+FRU900L-83-1	MAGNETIC CONTACTOR	LC1D09M7	0430337-F	SCHNEIDER	DLU900
+FRU900L-84	RELAY	HR-710-2PL	0439304-F	KACON	DLU900
+FRU900L-84-1	RELAY	GLY22124	0439304-F	SAMWON	DLU900
+FRU900L-85	RELAY	HR-710-4PL	0439305-F	KACON	DLU900
+FRU900L-85-1	RELAY	GLY42124	0439305-F	SAMWON	DLU900
+FRU900L-86	RELAY SOCKET	KLY2	No	KACON	DLU900
+FRU900L-87	RELAY SOCKET	KLY4	0442107-F	KACON	DLU900
+FRU900L-88	MICRO SENSOR	EE-SX670A	0430335-F	OMRON	DLU900
+FRU900L-89	MICRO SENSOR	EE-SX671A	0430334-F	OMRON	DLU900
+FRU900L-90	SENSOR BRACKET	EE-1001	0430336-F	OMRON	DLU900
+FRU900L-91	PHOTO SENSOR	E3S-LS3N	0430284-F	OMRON	DLU900
+FRU900L-92	PROXIMITY SENSOR	PS17-8DN	0439333-F	AUTONICS	DLU900
+FRU900L-93	PHOTO SENSOR	WT2S-N131	0439334-F	SICK	DLU900
+FRU900L-93_1	PHOTO SENSOR	GTB2S-N451	0439334-F	SICK	DLU900
+FRU900L-94	PHOTO SENSOR	GS20N	0439325-F	TAKEX	DLU900
+FRU900L-95	PHOTO SENSOR	E3Z-T61	0439326-F	OMRON	DLU900
+FRU900L-96	2 PANEL SENSOR	dbk/5/CEE/0/M30 E+S	0442085-F	MICROSONIC	DLU900
+FRU900L-98	SAFETY DOOR S/W	AMS-38B	0439322-F	AMSECO	DLU900
+FRU900L-99	POWER ON S/W	K22-27G-RF	0442104-F	KACON	DLU900
+FRU900L-100	POWER OFF S/W	K22-27R-RF	0442168-F	KACON	DLU900
+FRU900L-101	KEY S/W	B25-61	0442031-F	KACON	DLU900
+FRU900L-102	EMERGENCY S/W	K22-81R	0442105-F	KACON	DLU900
+FRU900L-103	PB S/W	K22-21G	0442102-F	KACON	DLU900
+FRU900L-104	PB S/W	K22-21R	0442103-F	KACON	DLU900
+FRU900L-105	EMERGENCY S/W COVER	KEG15Y	0442106-F	KACON	DLU900
+FRU900L-106	FUSE HOLDER	KF15A1(10A/250V AC)	0439323-F	KACON	DLU900
+FRU900L-107	FUSE	10A	0439324-F	BMI	DLU900
+FRU900L-108	TOWER LAMP	ST56EL-3-DC24V	0430296-F	Q-Light	DLU900
+FRU900L-109	BUZZER	KH-403D-24	0378984-F	KOINO	DLU900
+FRU900L-110	TEMPERATURE CONTROLLER	1TS-050L(0℃~50℃)	0442004-F	YOUNG JIN	DLU900
+FRU900L-111	COOL FAN	A2V12C25T-1	0442023-F	WOONYOUNG	DLU900
+FRU900L-112	COOL FAN COVER	PLASTEC	0442148-F	WOONYOUNG	DLU900
+FRU900L-113	OUTLET	NCP2-22210	0442144-F	WINNERS	DLU900
+FRU900L-114	TERMINAL BLOCK	KTB1-03004	0379003-F	KACON	DLU900
+FRU900L-115	JOINT BOX	SG-TB-6P	0442189-F	SEGI	DLU900
+FRU900L-116	JOINT BOX	SG-TB-10P	0442186-F	SEGI	DLU900
+FRU900L-117	JOINT BOX	SG-TB-15P	0442187-F	SEGI	DLU900
+FRU900L-118	USB CABLE	USB CABLE 1M	0442205-F	BMI	DLU900
+FRU900L-119	GEARHEAD	S7KA25B	0442160-F	SPG	DLU900
+FRU900L-120	AIR CYLINDER	CDQ2WB20-KRC0131-30D-A73	0378889-F	SMC	DLU900
+FRU900L-121	AIR CYLINDER	CQ2WB20-KRC0132-30D	0378890-F	SMC	DLU900
+FRU900L-122	LM GUIDE	MSB15E2SS-570L	0442141-F	PMI	DLU900
+FRU900L-123	20P CABLE	MR-J2TBL2M	0442121-F	SAMWON	DLU900
+FRU900L-124	PHOTO SENSOR	HPJ-T21	0378989-F	YAMATAKE	DLU900
+FRU900L-125	CONDENSOR	450V 6.0uF	0442013-F	DAE DONG	DLU900
+FRU900L-126	CONDENSOR	450V 1.5uF	0442011-F	DAE DONG	DLU900
+FRU900L-127	SUCTION PAD	Ø40	0439317-F	SOLVAC	DLU900
+FRU900L-128	INDUCTION MOTOR	S9I40GTH	0442167-F	SPG	DLU900
+FRU900L-129	GEARHEAD	S9CHB9	0442166-F	SPG	DLU900
+FRU900L-130	AIR CYLINDER	CDQ2KB20-10D-A93L	0442071-F	SMC	DLU900
+FRU900L-131	AIR CYLINDER	CQ2KB20-10D	0451223-F	SMC	DLU900
+FRU900L-132	MAGNETIC CONTACTOR	MGS3010P-15AC	0442118-F	GAON	DLU900
+FRU900L-133	PHOTO SENSOR	PZ-G 42N	0442152-F	KEYENCE	DLU900
+FRU900L-134	FIBER AMP	E3X-A11	0451221-F	OMRON	DLU900
+FRU900L-138	SERVO BREAK CABLE	MR-BKS1CBL5M-A1-H	0458070-F	SAMWON	DLU900
+FRU900L-139	SERVO BREAK CABLE	MR-BKS1CBL9M-A1-H	0458071-F	SAMWON	DLU900
+FRU900D-1	LM GUIDE	MSA15S2SS-400L	0442139-F	PMI	DLU900
+FRU900D-1_1	LM GUIDE	BGXH15BN2UU+400	0450932-F	STAF	DLU900
+FRU900D-1_2	LM GUIDE	H15R2UU + 400	0450932-F	Won Shaft	DLU900
+FRU900D-2	LM RAIL	FEK25_1680L	0442089-F	FRANKE	DLU900
+FRU900D-2_1	LM RAIL	S25R4uu+1680	no	Won Shaft	DLU900
+FRU900D-3	LM BLOCK	FEK25_Block	0442090-F	FRANKE	DLU900
+FRU900D-3_1	LM BLOCK	S25R	no	Won Shaft	DLU900
+FRU900D-4	LM RAIL	R2035 105 31,356	0442154-F	REXROTH	DLU900
+FRU900D-4_1	LM RAIL	BGXS15BN + 356	0451219-F	STAF	DLU900
+FRU900D-4_2	LM RAIL	S25R2UU + 356	0451219-F	Won Shaft	DLU900
+FRU900D-5	LM BLOCK	R2032 195 10	0442153-F	REXROTH	DLU900
+FRU900D-5_1	LM BLOCK	BGXS15BN	0450934-F	STAF	DLU900
+FRU900D-5_2	LM BLOCK	S25R	0450934-F	Won Shaft	DLU900
+FRU900D-6	BALL SCREW	GE1520AS-BALR-0600	0450933-F	KURODA	DLU900
+FRU900D-6_1	BALL SCREW	HIR1520TC-0600	0450933-F	ISSOKU	DLU900
+FRU900D-7	BALL SCREW	GTR2020AC5T-1000	0442095-F	ISSOKU	DLU900
+FRU900D-7_1	BALL SCREW	HIR2020TC5T-1100	0442095-F	ISSOKU	DLU900
+FRU900D-8	BALL SCREW	BTK1208-2.6ZZ+300L	0430321-F	THK	DLU900
+FRU900D-9	SERVO MOTOR	HC-KFS043	0421840-F	MITSUBISHI	DLU900
+FRU900D-9-1	SERVO MOTOR	HF-KP43	0458067-F	MITSUBISHI	DLU900
+FRU900D-9-2	SERVO MOTOR	HG-KN43	0458067-F	MITSUBISHI	DLU900
+FRU900D-10	SERVO MOTOR	HC-KFS043BK	0421841-F	MITSUBISHI	DLU900
+FRU900D-10-1	SERVO MOTOR	HF-KP43B	0458068-F	MITSUBISHI	DLU900
+FRU900D-10-2	SERVO MOTOR	HG-KN43B	0458068-F	MITSUBISHI	DLU900
+FRU900D-11	SERVO DRIVE	MR-J2S-40A	0430317-F	MITSUBISHI	DLU900
+FRU900D-11-1	SERVO DRIVE	MR-J3-40A	0458076-F	MITSUBISHI	DLU900
+FRU900D-11-2	SERVO DRIVE	MR-JE-40B	0458076-F	MITSUBISHI	DLU900
+FRU900D-12	STEPPING MOTOR	A8K-M566	0430315-F	AUTONICS	DLU900
+FRU900D-12_ 1	SERVO MOTOR	HG-KN13	no	MITSUBISHI	DLU900
+FRU900D-13	STEPPING DRIVE	MD5-HF14	0430316-F	AUTONICS	DLU900
+FRU900D-13_1	SERVO MOTOR	ME-JE-10B	no	MITSUBISHI	DLU900
+FRU900D-14	INDUCTION MOTOR	S9I40GTH	0442167-F	SPG	DLU900
+FRU900D-15	REDUCER	S9KB9BH	0442170-F	SPG	DLU900
+FRU900D-16	CYLINDER	CXSM10-20-Z73L	0451226-F	SMC	DLU900
+FRU900D-17	EJECTOR	ZL112-E-25	0378804-F	SMC	DLU900
+FRU900D-17_1	EJECTOR	ZL112-DNL	0430339-F	SMC	DLU900
+FRU900D-18	SOLENOIDE VALVE	SY5120-5G-01	0378877-F	SMC	DLU900
+FRU900D-18_1	SOLENOIDE VALVE	SY5120-5LZ-01	0378877-F	SMC	DLU900
+FRU900D-19	MANIFOLD	SS5Y5-20-2	0442193-F	SSEC	DLU900
+FRU900D-20	FILTER REGULATER	AW4000-04BDG	0378898-F	SMC	DLU900
+FRU900D-21	SUPPORT UNIT	EK8	no	THK	DLU900
+FRU900D-22	SUPPORT UNIT	FK15	0442092-F	THK	DLU900
+FRU900D-23	CASTER	CKZK75-H	0442076-F	MISUMI	DLU900
+FRU900D-25	SHAFT HOLD	KSF10	0442109-F	KASCO	DLU900
+FRU900D-26	LINEAR BUSH	SH10LUU	0442190-F	THK	DLU900
+FRU900D-27	BEARING	UFL-02	0439312-F	EUNSUNG	DLU900
+FRU900D-28	BEARING	#6802ZZ	no	NKS	DLU900
+FRU900D-29	BEARING	#6001ZZ	0378921-F	NKS	DLU900
+FRU900D-30	BEARING	#6002ZZ	0439307-F	NKS	DLU900
+FRU900D-31	BEARING	#6306ZZ	0441986-F	NKS	DLU900
+FRU900D-32	LOCK NUT	RN12	0442156-F	NKS	DLU900
+FRU900D-33	TIMING BELT	12.5-S5M-(75)-375G	0439318-F	MITSUBOSHI	DLU900
+FRU900D-34	TIMING BELT	18-S5M-(85)-350G	0441992-F	MITSUBOSHI	DLU900
+FRU900D-35	TIMING BELT	9-S3M-(62)-186G	0421844-F	MITSUBOSHI	DLU900
+FRU900D-36	TIMING BELT	109L075	0439319-F	MITSUBOSHI	DLU900
+FRU900D-37	HINGE	HPB6070	0442098-F	BRAMA	DLU900
+FRU900D-38	DOOR HANDLE	A-87-1-Silver	0442024-F	TAKIGEN	DLU900
+FRU900D-39	CABLE_VEYOR	CP036E055R70-38Link	0442079-F	CPSYSTEM	DLU900
+FRU900D-39_1	CABLE_VEYOR	NSB028E-55-R66-47Link	0442079-F	CPS	DLU900
+FRU900D-39_2	CABLE_VEYOR	NSB028CR-55-R50-47Link	0459501A-F	CPS	DLU900
+FRU900D-39_3	CABLE_VEYOR	NSB028E-55-R66-37Link	0459501A-F	CPS	DLU900
+FRU900D-40	CABLE_VEYOR	CP036E055R70-44Link	0442080-F	CPSYSTEM	DLU900
+FRU900D-40_1	CABLE_VEYOR	NSB028E-55-R66-53Link	0442080-F	CPS	DLU900
+FRU900D-40_2	CABLE_VEYOR	NSB028CR-55-R50-53Link	0459502A-F	CPS	DLU900
+FRU900D-40_3	CABLE_VEYOR	NSB028E-55-R66-37Link	0459502A-F	CPS	DLU900
+FRU900D-41	CABLE_VEYOR	SB28E035R66-21Link	0442177-F	CPSYSTEM	DLU900
+FRU900D-41_2	CABLE_VEYOR	NSB028CR-35-R50-21Link	0442177-F	CPS	DLU900
+FRU900D-42	CABLE_VEYOR	CDP040-57W-50R-1.5M	0442059-F	KODUST	DLU900
+FRU900D-43	SUCTION PAD	Ø15	0439315-F	KIST	DLU900
+FRU900D-43_1	SUCTION PAD	Ø15	0439315-F	KIST	DLU900
+FRU900D-46	HEPA FILTER UNIT SET	JWFU 1206 set	0442101-F	JIWONG	DLU900
+FRU900D-47	HEPA FILTER	ATF 517UF	0438804-F	JIWONG	DLU900
+FRU900D-48	FREE FILTER	JWP441	0438805-F	JIWONG	DLU900
+FRU900D-49	TOUCH SCREEN	AST3301-S1-D24	0430313-F	PRO FACE	DLU900
+FRU900D-49_1	TOUCH SCREEN	PFXGP4301TAD	0466964-F	PRO FACE	DLU900
+FRU900D-49_2	TOUCH SCREEN	PFXGM4301TAD	0466964-F	PROFACE	DLU900
+FRU900D-50	PLC-CPU	A2USH-S1 CPU	0442021-F	MITSUBISHI	DLU900
+FRU900D-50_1	PLC-CPU	Q03UDCPU	0442021-F	MITSUBISHI	DLU900
+FRU900D-51	PLC-BASE	A1S38B	0442014-F	MITSUBISHI	DLU900
+FRU900D-51_1	PLC-BASE	Q38B	no	MITSUBISHI	DLU900
+FRU900D-52	PLC-POWER	A1S61PN	0442016-F	MITSUBISHI	DLU900
+FRU900D-52_1	PLC-POWER	Q61P	0442016-F	MITSUBISHI	DLU900
+FRU900D-53	INPUT 64	A1SX42	0430319-F	MITSUBISHI	DLU900
+FRU900D-53_1	INPUT 64	QX42	0430319-F	MITSUBISHI	DLU900
+FRU900D-54	OUTPUT 64	A1SY42P	0450924-F	MITSUBISHI	DLU900
+FRU900D-54_1	OUTPUT 64	QY42P	0450924-F	MITSUBISHI	DLU900
+FRU900D-55	INPUT 32	A1SX41	no	MITSUBISHI	DLU900
+FRU900D-55_1	INPUT 32	QX41	40021847-F	MITSUBISHI	DLU900
+FRU900D-56	OUTPUT 32	A1SY41P	0442018-F	MITSUBISHI	DLU900
+FRU900D-56_1	OUTPUT 32	QY41P	0442018-F	MITSUBISHI	DLU900
+FRU900D-57	POSITION MODULE	A1SD75P3-S3	0439330-F	MITSUBISHI	DLU900
+FRU900D-57_1	POSITION MODULE	QD77MS4	0439330-F	MITSUBISHI	DLU900
+FRU900D-57_2	POSITION MODULE	QD77MS2	0439330-F	MITSUBISHI	DLU900
+FRU900D-58	CC-LINK	A1SJ61BT11	0436355-F	MITSUBISHI	DLU900
+FRU900D-58_1	CC-LINK	QJ61BT11N	0436355-F	MITSUBISHI	DLU900
+FRU900D-59	AD75P1S3-MRJ2S CABLE	AD75-C20J2S	0442025-F	SAMWON	DLU900
+FRU900D-59_1	AD75P1S3-MRJ2S CABLE	AD75-C20J3S	0442025-F	SAMWON	DLU900
+FRU900D-60	SERVO ENCORDER CABLE	MR-JCCBL5M-H	0442123-F	SAMWON	DLU900
+FRU900D-60_1	SERVO ENCORDER CABLE	MR-J3ENCBL5M--A2-H	0460084-F	SAMWON	DLU900
+FRU900D-61	SERVO ENCORDER CABLE	MR-JCCBL9M-H	0442127-F	SAMWON	DLU900
+FRU900D-61_1	SERVO ENCORDER CABLE	MR-J3ENCBL9M--A2-H	0458075-F	SAMWON	DLU900
+FRU900D-62	SERVO ENCORDER CABLE	MR-JCCBL3M-L	0442122-F	SAMWON	DLU900
+FRU900D-62_1	SERVO ENCORDER CABLE	MR-J3ENCBL3M--A2-L	0458072-F	SAMWON	DLU900
+FRU900D-63	SERVO ENCORDER CABLE	MR-JCCBL7M-L	0442126-F	SAMWON	DLU900
+FRU900D-63_1	SERVO ENCORDER CABLE	MR-J3ENCBL7M--A2-L	0458074-F	SAMWON	DLU900
+FRU900D-64	SERVO POWER CABLE	MR-PWCNK2-5HB-125	0442131-F	SAMWON	DLU900
+FRU900D-64_1	SERVO POWER CABLE	MR-PWS1CBL5M-A2-H	0460084-F	SAMWON	DLU900
+FRU900D-65	SERVO POWER CABLE	MR-PWCNK2-9HB-125	0442135-F	SAMWON	DLU900
+FRU900D-65_1	SERVO POWER CABLE	MR-PWS1CBL9M-A2-H	0458075-F	SAMWON	DLU900
+FRU900D-66	SERVO POWER CABLE	MR-PWCNK1-3LS-075	0442128-F	SAMWON	DLU900
+FRU900D-66_1	SERVO POWER CABLE	MR-PWS1CBL3M-A2-L	0458072-F	SAMWON	DLU900
+FRU900D-67	SERVO POWER CABLE	MR-PWCNK1-7LS-075	0442130-F	SAMWON	DLU900
+FRU900D-67_1	SERVO POWER CABLE	MR-PWS1CBL7M-A2-L	0458074-F	SAMWON	DLU900
+FRU900D-68	20P CABLE	MR-J2TBL05M	0442119-F	SAMWON	DLU900
+FRU900D-69	36P CABLE	C36HM-10S	0442042-F	SAMWON	DLU900
+FRU900D-70	CABLE	C37DO-100S	0442045-F	SAMWON	DLU900
+FRU900D-71	40P I/O CABLE 0.5m	C40HF-05PB-1	0442047-F	SAMWON	DLU900
+FRU900D-72	40P I/O CABLE 1m	C40HF-10PB-1	0442048-F	SAMWON	DLU900
+FRU900D-73	40P I/O CABLE 4m	C40HF-40PB-1	0442050-F	SAMWON	DLU900
+FRU900D-74	IO BOARD(40P)	TG-1H40S	0442197-F	SAMWON	DLU900
+FRU900D-74_1	IO BOARD(40P)	XTB-40H	0442197-F	SAMWON	DLU900
+FRU900D-75	IO BOARD(20P)	TG-1H20S	0442196-F	SAMWON	DLU900
+FRU900D-75_1	IO BOARD(20P)	XTB-20H	0442196-F	SAMWON	DLU900
+FRU900D-76	IO BOARD (20P)	TG-COM20	0442198-F	SAMWON	DLU900
+FRU900D-76_1	IO BOARD (20P)	TG-COM20PB	0442198-F	SAMWON	DLU900
+FRU900D-77	ELB	EBS-33B /15A 220VAC	0442087-F	LS	DLU900
+FRU900D-77_1	ELB	EBS-33FB-30A 220VAC	0442087-F	LS	DLU900
+FRU900D-78	CIRCUIT PROTECTOR	BKM 2P/6A	0442034-F	LS	DLU900
+FRU900D-78_1	CIRCUIT PROTECTOR	LCP32FM- 5A	no	LS	DLU900
+FRU900D-79	CIRCUIT PROTECTOR	BKM 3P/10A	0442035-F	LS	DLU900
+FRU900D-79_1	CIRCUIT PROTECTOR	LCP33FM-10A	no	LS	DLU900
+FRU900D-80	POWER SUPPLY	MSF150-24	0430320-F	SUNTRONIX	DLU900
+FRU900D-80_1	POWER SUPPLY	S8JX-G15024CD	0442163-F	OMRON	DLU900
+FRU900D-80_2	POWER SUPPLY	S8JX-G30024CD	no	OMRON	DLU900
+FRU900D-81	NOISE FILTER	WYF-S06TD	0430338-F	WOONYOUNG	DLU900
+FRU900D-82	NOISE FILTER	WYF-T10T1-A	0430337-F	WOONYOUNG	DLU900
+FRU900D-83	MAGNETIC CONTACTOR	GMC 12	no	LS	DLU900
+FRU900D-83_1	MAGNETIC CONTACTOR	LC1D09M7	40021849-F	SCHNEIDER	DLU900
+FRU900D-84	RELAY	HR-710-2PL	0439304-F	KACON	DLU900
+FRU900D-84_1	RELAY	GLY22124	0439304-F	SAMWON	DLU900
+FRU900D-85	RELAY	HR-710-4PL	0439305-F	KACON	DLU900
+FRU900D-85_1	RELAY	GLY42124	0439305-F	SAMWON	DLU900
+FRU900D-86	RELAY SOCKET	KLY2	no	KACON	DLU900
+FRU900D-87	RELAY SOCKET	KLY4	0442107-F	KACON	DLU900
+FRU900D-88	RELAY	R4T-YC	0442155-F	SAMWON	DLU900
+FRU900D-89	MICRO SENSOR	EE-SX671A	0430334-F	OMRON	DLU900
+FRU900D-90	MICRO SENSOR SOCKET	EE-1001	0430336-F	OMRON	DLU900
+FRU900D-91	PHOTO SENSOR	E3S-LS3N	0430284-F	OMRON	DLU900
+FRU900D-92	PHOTO SENSOR	WTV4-3N1341	0439327-F	SICK	DLU900
+FRU900D-93	PHOTO SENSOR	E3T-SL11	0430294-F	OMRON	DLU900
+FRU900D-94	SAFETY SENSOR	PSEN2.1P-30 (L-Type:1)	0430295-F	PILZ	DLU900
+FRU900D-95	PROXIMITY SENSOR	PS17-8DNU	0430285-F	AUTONICS	DLU900
+FRU900D-96	INVERTER	VS-MINI J1000 0.4KW	0442206-F	YASKAWA	DLU900
+FRU900D-97	POWER ON S/W	K22-27G-RF	0442104-F	KACON	DLU900
+FRU900D-98	POWER OFF S/W	K22-27R-RF	0442168-F	KACON	DLU900
+FRU900D-99	KEY SWITCH	B25-61K	0442031-F	KACON	DLU900
+FRU900D-100	EMERGENCY S/W	K22-81R	0442105-F	KACON	DLU900
+FRU900D-101	EMERGENCY S/W COVER	KEG15Y	0442106-F	KACON	DLU900
+FRU900D-102	FUSE HOLDER	KF15A1(10A/250V AC)	0439323-F	KACON	DLU900
+FRU900D-103	FUSE	10A	0439324-F	BMI	DLU900
+FRU900D-104	TOWER LAMP	ST56EL-3-DC24V	0430296-F	Q-LIGHT	DLU900
+FRU900D-105	YELLOW LAMP	FL20WX1	0439302-F	CHO YANG	DLU900
+FRU900D-105_1	YELLOW LAMP	LED	no	CHO YANG	DLU900
+FRU900D-106	BUZZER	KH-403D-24	0378984-F	KOINO	DLU900
+FRU900D-107	TEMPERATURE CONTROLLER	1TS-050L	0442004-F	YOUNG JIN	DLU900
+FRU900D-108	COOL FAN	A2V12C25T-1	0442023-F	WOONYOUNG	DLU900
+FRU900D-109	COOL FAN COVER	PLASTEC	0442148-F	WOONYOUNG	DLU900
+FRU900D-110	OUTLET	NCP2-22210	0442144-F	WINNERS	DLU900
+FRU900D-111	JOINT BOX	SG-TB-10P	0442186-F	SEGI	DLU900
+FRU900D-112	JOINT BOX	SG-TB-15P	0442187-F	SEGI	DLU900
+FRU900D-113	TERMINAL BLOCK	KTB1-03004	0379003-F	KACON	DLU900
+FRU900D-114	USB CABLE	USB CABLE 1M	0442205-F	BMI	DLU900
+FRU900D-115	BALL SCREW	GIR2040TC5T-1100	0442094-F	GURODA	DLU900
+FRU900D-116	BALL SCREW	BTK1006-2.6ZZ+300L	0442038-F	THK	DLU900
+FRU900D-117	CYLINDER	CXSJM6-10D-A93	0442083-F	SMC	DLU900
+FRU900D-118	EJECTOR	ZU07S	0442209-F	SMC	DLU900
+FRU900D-119	EJECTOR	ZPRS-06-B5	0442208-F	SMC	DLU900
+FRU900D-120	MANIFOLD	SS5Y5-20-6	0442194-F	SSEC	DLU900
+FRU900D-121	FILTER REGULATER	AW3000-04BDG	0378899-F	SMC	DLU900
+FRU900D-122	TIMING BELT	18-S5M-(85)-425G	0421842-F	MITSUBOSHI	DLU900
+FRU900D-123	DOOR HANDLE	HSB-170	0430286-F	BRAMA	DLU900
+FRU900D-124	CABLE_VEYOR	CP036E035R70-34Link	0442077-F	CPSYSTEM	DLU900
+FRU900D-125	CABLE_VEYOR	CP036E035R70-44Link	0442078-F	CPSYSTEM	DLU900
+FRU900D-126	PLC-CPU	A1SJHCPU	0440114-F	MITSUBISHI	DLU900
+FRU900D-127	20P CABLE	MR-J2TBL1M	0442120-F	SAMWON	DLU900
+FRU900D-128	36P CABLE	C36HM-20S	0442044-F	SAMWON	DLU900
+FRU900D-129	PHOTO SENSOR	WT2-N131	0442207-F	SICK	DLU900
+FRU900D-130	PROXIMITY SENSOR	E2K-F10MC1	no	OMRON	DLU900
+FRU900D-131	COOL FAN	A2V12C25T-1	0442023-F	WOONYOUNG	DLU900
+FRU900D-132	SUCTION PAD	Ø40	0439317-F	SOLVAC	DLU900
+FRU900D-133	Cylinder Leader S/W	D-A73	0394622-F	SMC	DLU900
+FRU900D-134	Cylinder Leader S/W	D-Z79	0442086-F	SMC	DLU900
+FRU900D-138	MAGNETIC CONTACTOR	MGS3010P-15AC	0442118-F	GAON	DLU900
+FRU900D-139	GREASE	AFE-CA	0439313-F	THK	DLU900
+FRU900D-142	SUCTION PAD	Ø10 (VP10BS)	0459879-F	PISCO	DLU900
+FRU900D-143	Loading grip cable 5.0m	14Px 0.34 Cable(Step Sensor)	0460090-F	Helukabel & BMI	DLU900
+FRU900D-144	Unloading grip cable 4.5m	14Px 0.34 Cable(Step Sensor)	0460087-F	Helukabel & BMI	DLU900
+FRU900D-145	Stepping  sensor cable 5.0m(load)	7Px0.5 Cable(Step Motor)	0459510A-F	Helukabel & BMI	DLU900
+FRU900D-146	Stepping  sensor cable4.5m(unload)	7Px0.5 Cable(Step Motor)	0459509A-F	Helukabel & BMI	DLU900
+FRU900D-147	Stepping Motor cable 4.5m(load)	8Px0.25 Cable(Servo Sensor)	0459507A-F	Helukabel & BMI	DLU900
+FRU900D-148	Stepping Motor cable4.0m(unload)	8Px0.25 Cable(Servo Sensor)	0459504A-F	Helukabel & BMI	DLU900
+FRU900D-156	SERVO BREAK CABLE	MR-BKS1CBL5M-A1-H	0458070-F	SAMWON	DLU900
+FRU900D-157	SERVO BREAK CABLE	MR-BKS1CBL9M-A1-H	0458071-F	SAMWON	DLU900
+FRU900F-1	MOTOR	S9R40GBH-ES12	0442173-F	SPG	DLU900
+FRU900F-1_1	INDUCTION MOTOR	S9I60GTH	0442173-F	SPG	DLU900
+FRU900F-1_2	INDUCTION MOTOR	S9I40GTH	0442167-F	SPG	DLU900
+FRU900F-2	REDUCER	S9KC9BH	0442172-F	SPG	DLU900
+FRU900F-2-1	REDUCER	S9KB9BH	0442170-F	SPG	DLU900
+FRU900F-3	ROTARY ACTUATIOR	CDRA1BS100-180C	0442075-F	SMC	DLU900
+FRU900F-4	AIR CYLINDER	CDQ2B20-35D-A93L	0442068-F	SMC	DLU900
+FRU900F-5	SOLENOID VALVE	SY5120-5G-01	0378877-F	SMC	DLU900
+FRU900F-5-1	SOLENOID VALVE	SY5120-5LZ-01	0378877-F	SMC	DLU900
+FRU900F-6	SOLENOID VALVE	SY5520-5G-01	0378892-F	SMC	DLU900
+FRU900F-7	MANIFOLD	SS5Y5-20-2	0442193-F	SSEC	DLU900
+FRU900F-7_1	MANIFOLD	SS5Y5-20-6	0442194-F	SSEC	DLU900
+FRU900F-8	SHOCK ABSORBER	KMA20-16B	0442108-F	KOBA	DLU900
+FRU900F-9	LINEAR BUSH	LMK12UU	0442110-F	THK	DLU900
+FRU900F-10	CHAIN	#35-450L	0451228-F	DONGBO	DLU900
+FRU900F-11	BEARING	#6000ZZ	No	KBC	DLU900
+FRU900F-12	BEARING	#6001ZZ	0378921-F	KBC	DLU900
+FRU900F-13	BEARING	UFL-00	0439308-F	EUNSUNG	DLU900
+FRU900F-14	JIB BEARING	UCFC-209	0442201-F	JIB	DLU900
+FRU900F-15	SPEED CONTROL	SRB-02	0439335-F	SPG	DLU900
+FRU900F-16	CABLEVEYOR	CDP028-50W-1.5M-TYPE1	0442057-F	KODUCT	DLU900
+FRU900F-17	HINGE	HPB6070	0442098-F	BRAMA	DLU900
+FRU900F-19	RELAY	HR-710-2PL	0439304-F	KACON	DLU900
+FRU900F-20	RELAY SOCKET	KLY2	No	KACON	DLU900
+FRU900F-21	PHOTO SENSOR	E3S-LS3N	0430284-F	OMRON	DLU900
+FRU900F-22	PROXIMITY SENSOR	PS17-8DN	0439333-F	AUTONICS	DLU900
+FRU900F-23	EMERGENCY S/W	K22-81R	0442105-F	KACON	DLU900
+FRU900F-24	EMERGENCY S/W COVER	KEG15Y	0442106-F	KACON	DLU900
+FRU900F-25	JOINT BOX	SG-TB-10P	0442186-F	SEGI	DLU900
+FRU900F-26	JOINT BOX	SG-TB-6P	0442189-F	SEGI	DLU900
+FRU900F-27	INVERTER	VS-MINI J1000 0.4KW	0442206-F	YASKAWA	DLU900
+FRU900H-1	ROBOT	MS126-A40-W0800-N20	0442136-F	MECAPION	DLU900
+FRU900H-2	SERVO MOTOR	HC-KFS043	0421840-F	MITSUBISHI	DLU900
+FRU900H-2-1	SERVO MOTOR	HF-KP43	0458067-F	MITSUBISHI	DLU900
+FRU900H-2-2	SERVO MOTOR	HG-KN43	0458067-F	MITSUBISHI	DLU900
+FRU900H-3	SERVO DRIVE	MR-J2S-40A	0430317-F	MITSUBISHI	DLU900
+FRU900H-3-1	SERVO DRIVE	MR-J3-40A	0458076-F	MITSUBISHI	DLU900
+FRU900H-3-2	SERVO DRIVE	MR-JE-40B	0458076-F	MITSUBISHI	DLU900
+FRU900H-4	MOTOR	S9R40GBH-S12	0442174-F	SPG	DLU900
+FRU900H-4_1	MOTOR	S9I40GTH	0442167-F	SPG	DLU900
+FRU900H-5	REDUCER	S9KB9BH	0442170-F	SPG	DLU900
+FRU900H-6	MOTOR	S9I90GTH-E	0442169-F	SPG	DLU900
+FRU900H-7	GEAR HEAD	S9KC12.5BH-S	0442171-F	SPG	DLU900
+FRU900H-8	STEPPING MOTOR	A8K-M566	0430315-F	AUTONICS	DLU900
+FRU900H-9	STEPPING DRIVE	MD5-HF14	0430316-F	AUTONICS	DLU900
+FRU900H-10	REGULATOR	AW3000-03BDG	0378899-F	SMC	DLU900
+FRU900H-11	CYLINDER	CDM2B40-100A-C733L	0442053-F	SMC	DLU900
+FRU900H-12	CYLINDER	CDJ2B16-30	0442052-F	SMC	DLU900
+FRU900H-13	SOLENOIDE VALVE	SY5120-5G-01	0378877-F	SMC	DLU900
+FRU900H-13-1	SOLENOIDE VALVE	SY5120-5LZ-01	0378877-F	SMC	DLU900
+FRU900H-14	MANIFOLD	SS5Y5-20-4	0378895-F	SMC	DLU900
+FRU900H-15	FLOATING JOINT	TJF40	0378911-F	TPC	DLU900
+FRU900H-16	LM RAIL	MSA-15S-340mm	0442140-F	PMI	DLU900
+FRU900H-16_2	LM RAIL	H15R + 340	0442140-F	WON SHAFT	DLU900
+FRU900H-17	LM BLOCK	MSA-15S	0442138-F	PMI	DLU900
+FRU900H-17_2	LM BLOCK	H15R	0442138-F	WON SHAFT	DLU900
+FRU900H-18	LM RAIL	SBI15HL-356	0442179-F	SBC	DLU900
+FRU900H-18_1	LM RAIL	BGXS15BN + 356	0451219-F	STAF	DLU900
+FRU900H-18_2	LM RAIL	S15R + 356	0451219-F	WON SHAFT	DLU900
+FRU900H-19	LM BLOCK	SBI15HL	0442178-F	SBC	DLU900
+FRU900H-19_1	LM BLOCK	BGXS15BN	0450934-F	STAF	DLU900
+FRU900H-19_2	LM BLOCK	S15R	0450934-F	WON SHAFT	DLU900
+FRU900H-20	BALL SCREW	BTK1208-2.6ZZ+300L	0430321-F	THK	DLU900
+FRU900H-21	BALL SCREW	RNFT2510-1000mm	0442157-F	NSK	DLU900
+FRU900H-23	BEARING UNIT	UFL-02	0439312-F	EUNSUNG	DLU900
+FRU900H-24	BEARING	SC30uu	0442180-F	THK	DLU900
+FRU900H-25	BEARING	#6004zz	0378917-F	KBC	DLU900
+FRU900H-26	BEARING	#6001zz	0378921-F	KBC	DLU900
+FRU900H-27	BEARING	#698zz	No	KBC	DLU900
+FRU900H-28	CHAIN	#35	0441979-F	DONGBO	DLU900
+FRU900H-29	SUCTION PAD	Ø15	0439315-F	KIST	DLU900
+FRU900H-32	BEARING NUT	AN04	0378916-F	NSK	DLU900
+FRU900H-33	BEARING NUT	AW04	0442027-F	NSK	DLU900
+FRU900H-34	CABLE BEAR	CDP032 W50 (R50)  1.5M	0442057-F	KODUCT	DLU900
+FRU900H-35	SHAFT SUPPORT	SF30	0442184-F	KASCO	DLU900
+FRU900H-36	EJECTOR	ZL112-DNL	0430339-F	SMC	DLU900
+FRU900H-37	SLIDER PACK	FBL35D-559	0442088-F	THK	DLU900
+FRU900H-38	HINGE	HPB6070	0442098-F	BRAMA	DLU900
+FRU900H-39	SUPPORT UNIT	EK8	No	DAESUNG	DLU900
+FRU900H-40	TIMING BELT	9-S3M-(62)-186G	0421844-F	MITSUBOSHI	DLU900
+FRU900H-41	TIMING BELT	124L075	0421839-F	MITSUBOSHI	DLU900
+FRU900H-42	BALL CATCH	HPM-1059	0442099-F	MITSUBOSHI	DLU900
+FRU900H-43	CYLINDER	CDQ2WB20-KRC0131-30D-A73	0378889-F	SMC	DLU900
+FRU900H-44	CYLINDER	CDQ2WB20-KRC0132-30D	0378890-F	SMC	DLU900
+FRU900H-45	AREA SENSOR	BW20-16-320_10 m	0442040-F	AUTONICS	DLU900
+FRU900H-46	RUBBER MAGNET	HXRSL1.5-40	0442100-F	MISUMI	DLU900
+FRU900H-47	TOUCH SCREEN	AST3301-B1-D24	0430329-F	PROFACE	DLU900
+FRU900L-47-1	TOUCH SCREEN	PFXGP4301TAD	0466964-F	PROFACE	DLU900
+FRU900L-47-2	TOUCH SCREEN	PFXGM4301TAD	no	PROFACE	DLU900
+FRU900H-48	PLC-CPU	A1SJHCPU	0430331-F	MITSUBISHI	DLU900
+FRU900H-48-1	PLC-CPU	Q00UJCPU	0430331-F	MITSUBISHI	DLU900
+FRU900H-49	INPUT 64	A1SX42	0430319-F	MITSUBISHI	DLU900
+FRU900H-49-1	INPUT 64	QX42	0430319-F	MITSUBISHI	DLU900
+FRU900H-50	OUTPUT 64	A1SY42P	0450924-F	MITSUBISHI	DLU900
+FRU900H-50-1	OUTPUT 64	QY42P	0450924-F	MITSUBISHI	DLU900
+FRU900H-51	POSITION MODULE	A1SD75P2-S3	0439329-F	MITSUBISHI	DLU900
+FRU900H-51-1	POSITION MODULE	QD77MS2	0439329-F	MITSUBISHI	DLU900
+FRU900H-52	CC-LINK	A1SJ61BT11	0436355-F	MITSUBISHI	DLU900
+FRU900H-52-1	CC-LINK	QJ61BT11N	0436355-F	MITSUBISHI	DLU900
+FRU900H-53	36P CABLE	C36HM-20S	0442044-F	SAMWON	DLU900
+FRU900H-54	AD75P1S3-MRJ2S CABLE	AD75-C20J2S	0442025-F	SAMWON	DLU900
+FRU900H-54-1	AD75P1S3-MRJ3S CABLE	AD75-C20J3S	0442025-F	SAMWON	DLU900
+FRU900H-55	ENCORDER CABLE	MR-JCCBL5M-L	0442124-F	SAMWON	DLU900
+FRU900H-55-1	SERVO ENCORDER CABLE	MR-J3ENCBL5M--A2-L	0442124-F	SAMWON	DLU900
+FRU900H-56	POWER CABLE	MR-PWCNK1-5LS-075	0442129-F	SAMWON	DLU900
+FRU900H-56-1	SERVO POWER CABLE	MR-PWS1CBL5M-A2-L	0442129-F	SAMWON	DLU900
+FRU900H-57	LIMIT CABLE	MXR-SEN-5M-L	0442143-F	SAMWON	DLU900
+FRU900H-58	40P I/O CABLE 0.5m	C40HF-05PB-1	0442047-F	SAMWON	DLU900
+FRU900H-59	40P I/O CABLE 1m	C40HF-10PB-1	0442048-F	SAMWON	DLU900
+FRU900H-60	20P CABLE	MR-J2TBL1M	0442120-F	SAMWON	DLU900
+FRU900H-61	IO BOARD(40P)	TG-1H40S	0442197-F	SAMWON	DLU900
+FRU900H-61-1	IO BOARD(40P)	XTB-40H	0442197-F	SAMWON	DLU900
+FRU900H-62	IO BOARD(20P)	TG-1H20S	0442196-F	SAMWON	DLU900
+FRU900H-62-1	IO BOARD(20P)	XTB-20H	0442196-F	SAMWON	DLU900
+FRU900H-63	IO BOARD(20P)	TG-COM20	0442198-F	SAMWON	DLU900
+FRU900H-63-1	IO BOARD(20P)	TG-COM20PB	0442198-F	SAMWON	DLU900
+FRU900H-64	ELB	EBS-33B/15A 220VAC	0442087-F	LS	DLU900
+FRU900H-64-1	ELB	EBS-33FB-30A 220VAC	0442087-F	LS	DLU900
+FRU900H-65	CIRCUIT PROTECTOR	BKM 2P/6A	0442034-F	LS	DLU900
+FRU900H-65_1	CIRCUIT PROTECTOR	LCP32FM-5A	0442034-F	LS	DLU900
+FRU900H-66	CIRCUIT PROTECTOR	BKM 2P/10A	0442035-F	LS	DLU900
+FRU900H-66_1	CIRCUIT PROTECTOR	LCP32FM-10A	0442035-F	LS	DLU900
+FRU900H-67	CIRCUIT PROTECTOR	BKM 3P/10A	0442035-F	LS	DLU900
+FRU900H-67_1	CIRCUIT PROTECTOR	LCP33FM-10A	0442035-F	LS	DLU900
+FRU900H-68	POWER SUPPLY	MSF150-24	0430320-F	SUNTRONIX	DLU900
+FRU900H-68-1	POWER SUPPLY	S8JX-G15024CD	0442163-F	OMRON	DLU900
+FRU900H-69	INVERTER	VS-MINI J1000 0.4KW	0442206-F	YASKAWA	DLU900
+FRU900H-70	NOISE FILTER	WYF-T10T1-A	0430338-F	WOONYOUNG	DLU900
+FRU900H-71	NOISE FILTER	WYF-S06TD	0430337-F	WOONYOUNG	DLU900
+FRU900H-72	MAGNETIC CONTACTOR	GMC 12	No	LS	DLU900
+FRU900H-72-1	MAGNETIC CONTACTOR	LC1D09M7	No	SCHNEIDER	DLU900
+FRU900H-73	RELAY	HR-710-2PL	0439304-F	KACON	DLU900
+FRU900H-74	RELAY	GLY22124	0439304-F	SAMWON	DLU900
+FRU900H-75	RELAY	HR-710-4PL	0439305-F	KACON	DLU900
+FRU900H-76	RELAY	GLY42124	0439305-F	SAMWON	DLU900
+FRU900H-77	MICRO SENSOR	EE-SX670A	0430335-F	OMRON	DLU900
+FRU900H-78	MICRO SENSOR	EE-SX672A	No	OMRON	DLU900
+FRU900H-79	SENSOR BRACKET	EE-1001	0430336-F	OMRON	DLU900
+FRU900H-80	PHOTO SENSOR	E3S-LS3N	0430284-F	OMRON	DLU900
+FRU900H-81	PROXIMITY SENSOR	PS17-8DN	0439333-F	AUTONICS	DLU900
+FRU900H-82	SAFETY DOOR S/W	AMS-38B	0439322-F	AMSECO	DLU900
+FRU900H-83	PHOTO SENSOR	E3T-SL11	0430294-F	OMRON	DLU900
+FRU900H-84	PHOTO SENSOR	HPJ-T21	0378989-F	YAMATAKE	DLU900
+FRU900H-85	2-PANEL SENSOR	dbk/5/CEE/0/M30 E+S	0442085-F	MICROSONIC	DLU900
+FRU900H-86	SPEED CONTROL	SRB02	0439335-F	SPG	DLU900
+FRU900H-87	POWER ON S/W	K22-27G-RF	0442104-F	KACON	DLU900
+FRU900H-88	POWER OFF S/W	K22-27R-RF	0442168-F	KACON	DLU900
+FRU900H-89	KEY SWITCH	B25-61K	0442031-F	KACON	DLU900
+FRU900H-90	EMERGENCY S/W	K22-81R	0442105-F	KACON	DLU900
+FRU900H-91	PB S/W	K22-21G	0442102-F	KACON	DLU900
+FRU900H-92	PB S/W	K22-21R	0442103-F	KACON	DLU900
+FRU900H-93	EMERGENCY S/W COVER	KEG15Y	0442106-F	KACON	DLU900
+FRU900H-94	FUSE HOLDER	KF15A1(10A/250V AC)	0442106-F	KACON	DLU900
+FRU900H-95	FUSE	10A	0439323-F	BMI	DLU900
+FRU900H-96	BUZZER	KH-403D-24	0378984-F	KOINO	DLU900
+FRU900H-97	TOWER LAMP	ST56EL-3-DC24V	0430296-F	Q-LIGHT	DLU900
+FRU900H-98	TEMPERATURE CONTROLLER	1TS-050L(0℃~50℃)	0442004-F	YOUNG JIN	DLU900
+FRU900H-99	COOL FAN	A2V12C25T-1	0442023-F	WOONYOUNG	DLU900
+FRU900H-100	COOL FAN COVER	PLASTEC	0442148-F	WOONYOUNG	DLU900
+FRU900H-101	OUTLET	NCP2-22210	0442144-F	WINNERS	DLU900
+FRU900H-102	TERMINAL BLOCK	KTB1-03004	0379003-F	KACON	DLU900
+FRU900H-103	JOINT BOX	SG-TB-6P	0442189-F	SEGI	DLU900
+FRU900H-104	JOINT BOX	SG-TB-10P	0442186-F	SEGI	DLU900
+FRU900H-105	JOINT BOX	SG-TB-15P	0442187-F	SEGI	DLU900
+FRU900H-106	USB CABLE	USB CABLE 1M	0442205-F	BMI	DLU900
+FRU900H-107	ROBOT	MS092-B40(4B)-W150-N10	40021850-F	LS	DLU900
+FRU900H-108	SERVO MOTOR	HF-KN43B	40021851-F	MITSUBISHI	DLU900
+FRU900H-109	SERVO DRIVE	MR-JE-40A	40021853-F	MITSUBISHI	DLU900
+`;
+
+// 自動載入內嵌 BMI 資料
+try {
+  bmiData = parseTxt(BMI_RAW, 'bmi');
+  bmiLoaded = true;
+  document.getElementById('bmiCount').textContent = bmiData.length;
+  updateAllCount();
+} catch(err) {
+  console.error('BMI auto load failed', err);
+}
+
+// ── 啟動 ──
+initLDI();
+render();
+</script>
+</body>
+</html>
